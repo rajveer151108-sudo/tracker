@@ -238,9 +238,27 @@ function wordStats(parsed) {
   };
 }
 
+// A Map that forgets its oldest entries, so a long listening session cannot
+// grow the lyric caches without limit.
+const LYRICS_CACHE_LIMIT = 300;
+function boundedCache(limit = LYRICS_CACHE_LIMIT) {
+  const map = new Map();
+  return {
+    has: (key) => map.has(key),
+    get: (key) => map.get(key),
+    set(key, value) {
+      map.delete(key);
+      map.set(key, value);
+      while (map.size > limit) map.delete(map.keys().next().value);
+      return this;
+    },
+    get size() { return map.size; },
+  };
+}
+
 function createLyricsService(getSettings) {
-  const lineCache = new Map();
-  const wordCache = new Map();
+  const lineCache = boundedCache();
+  const wordCache = boundedCache();
 
   async function runProvider(provider, info) {
     const started = Date.now();
@@ -389,6 +407,7 @@ function createLyricsService(getSettings) {
 }
 
 module.exports = {
+  boundedCache,
   createLyricsService, getJson, lyricsCacheKey, normalizeInfo, spotifyTrackId, wordStats,
   bestLyricsFile, findSyncedLrc,
 };
