@@ -216,7 +216,9 @@ function Root() {
     }
   }, [trackerBackground, trackerBackgroundOpacity]);
   const requestedRoute = routeFor(hash);
-  const route = embeddedInAfterglow && requestedRoute === "host" ? "home" : requestedRoute;
+  // Inside Afterglow, playback lives in the player and unreleased files live in the Vault,
+  // so the website-only Host and Files sections are hidden there.
+  const route = embeddedInAfterglow && (requestedRoute === "host" || requestedRoute === "files") ? "home" : requestedRoute;
   return (
     <>
       <div className="tracker-user-background" aria-hidden="true" style={{ backgroundImage: trackerBackground ? `url(${JSON.stringify(trackerBackground)})` : undefined, opacity: trackerBackgroundOpacity }} />
@@ -229,7 +231,7 @@ function Root() {
           <a href="#" aria-current={route === "home" ? "page" : undefined}><i>⌂</i><span>Dashboard</span></a>
           <a href="#stats" aria-current={route === "stats" ? "page" : undefined}><i>⌁</i><span>Insights</span></a>
           {!embeddedInAfterglow && <a href="#host" aria-current={route === "host" ? "page" : undefined}><i>◉</i><span>Host</span></a>}
-          <a href="#files" aria-current={route === "files" ? "page" : undefined}><i>◇</i><span>Files</span></a>
+          {!embeddedInAfterglow && <a href="#files" aria-current={route === "files" ? "page" : undefined}><i>◇</i><span>Files</span></a>}
           <a href="#import" aria-current={["imports", "lastfm", "spotify-import"].includes(route) ? "page" : undefined}><i>↓</i><span>Import</span></a>
           <a href="#account" aria-current={route === "account" ? "page" : undefined}><i>◌</i><span>Account</span></a>
         </div>

@@ -1,5 +1,5 @@
 // =====================================================================
-  // Settings. To add a new setting: add a default in main.js, then add a row here.
+  // Settings. To add a new setting: add a default in src/main/settings-store.js, then add a row here.
   // =====================================================================
   async function chooseLyricsCustomBackground() {
     const result = await window.tracker.chooseLyricsBackground().catch((error) => ({ ok: false, error: error?.message }));

@@ -272,7 +272,6 @@
   }
 
   function rebuildLyricsLayout() {
-    clearFit();
     const layout = resolveLyricsLayout();
     document.body.dataset.requestedLayout = settings.lyricsLayout;
     document.body.dataset.layout = layout;
@@ -409,54 +408,6 @@
       });
       el.style.setProperty("--lyric-box-font", fontSize.toFixed(1) + "px");
     });
-  }
-
-  // ---- fit a line into an invisible box that is proportional to the screen ----
-  // Few words -> the line grows to fill the box. Many words -> it stays at its normal size.
-  let fittedEl = null;
-  function clearFit() {
-    if (!fittedEl) return;
-    ["font-size", "max-width", "margin-left", "margin-right"].forEach((p) => fittedEl.style.removeProperty(p));
-    fittedEl = null;
-  }
-  function fitLine(el, text) {
-    clearFit();
-    const words = (text || "").split(/\s+/).filter(Boolean).length;
-    if (!words || !(text || "").replace(/[\u266A\s]/g, "")) return;       // empty or just a note symbol
-    const stage = $("stage");
-    const immersiveNow = document.body.classList.contains("immersive");
-    const layout = currentLyricsLayout();
-    const cubeNow = layout === "wordstream" && settings.lyricsMotion === "cube";
-    const metrics = window.LyricBox.lyricBoxMetrics(settings.lyricsSize, stage.clientWidth, stage.clientHeight, immersiveNow);
-    const boxW = metrics.width;
-    const boxH = metrics.height;
-    const compositionCap = window.LyricBox.compositionFontCap(
-      layout,
-      stage.clientWidth,
-      stage.clientHeight,
-      { historyLines: settings.lyricsHistoryLines, immersive: immersiveNow },
-    );
-    const target = window.LyricBox.fitTextToLyricBox(text, metrics, {
-      max: Math.min(immersiveNow ? 460 : 420, compositionCap),
-      lineHeight: 1.12,
-    });
-    el.style.maxWidth = boxW + "px";
-    if (cubeNow || document.body.classList.contains("center")) {
-      el.style.marginLeft = "auto";
-      el.style.marginRight = "auto";
-    }
-    const fits = (s) => {
-      el.style.fontSize = s + "px";
-      return el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight <= boxH;
-    };
-    let lo = Math.min(18, target), hi = target, chosen;
-    if (fits(hi)) chosen = hi;
-    else {
-      for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
-      chosen = lo;
-    }
-    el.style.fontSize = chosen + "px";
-    fittedEl = el;
   }
 
   // ---- songs with no synced lyrics: spread the plain lines over the song ----

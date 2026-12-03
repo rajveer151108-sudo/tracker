@@ -320,7 +320,6 @@
           if (el._w.emojiSpan) el._w.emojiSpan.classList.toggle("word-revealed", idx >= 0 && i < idx);
         }
         updateCreativeLayout(idx);
-        clearFit();
         const impactLayout = layout === "flash" || layout === "wordstream";
         const fixedFocusLayout = isCreativeLayout() || layout === "flash" || layout === "wordstream";
         if (fixedFocusLayout) $("lines").style.transform = "none";
