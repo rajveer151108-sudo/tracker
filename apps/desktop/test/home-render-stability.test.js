@@ -3,15 +3,25 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
-const automationCss = fs.readFileSync(path.join(__dirname, "../src/renderer/styles/automation.css"), "utf8");
-const homeCss = fs.readFileSync(path.join(__dirname, "../src/renderer/styles/home.css"), "utf8");
-const homeSource = fs.readFileSync(path.join(__dirname, "../src/renderer/components/home.js"), "utf8");
+// home.js, home.css and automation.css are kept formatted for readability. These
+// checks match the compact form, so collapse whitespace (and formatter-only
+// punctuation such as trailing commas and final semicolons) before matching.
+const squash = (text) => text
+  .replace(/\s+/g, " ")
+  .replace(/ ?([^\w\s"'\u2026]) ?/g, "$1")
+  .replace(/,([)\]}])/g, "$1")
+  .replace(/;}/g, "}");
+const read = (file) => fs.readFileSync(path.join(__dirname, file), "utf8");
+const automationCss = squash(read("../src/renderer/styles/automation.css"));
+const homeCss = squash(read("../src/renderer/styles/home.css"));
+const homeRaw = read("../src/renderer/components/home.js");
+const homeSource = squash(homeRaw);
 const controlsSource = fs.readFileSync(path.join(__dirname, "../src/renderer/components/controls.js"), "utf8");
 const mainSource = fs.readFileSync(path.join(__dirname, "../main.js"), "utf8");
 const immersiveCss = fs.readFileSync(path.join(__dirname, "../src/renderer/styles/immersive.css"), "utf8");
 
 test("Home never runs the full-screen cinematic compositor transition", () => {
-  assert.match(automationCss, /body\[data-view="home"\] #trackTransition\{display:none\}/);
+  assert.match(automationCss, /body\[data-view="home"\]#trackTransition\{display:none\}/);
   assert.doesNotMatch(automationCss, /track-transitioning #homeScreen\{animation:/);
   assert.doesNotMatch(homeCss, /view-enter-home #homeScreen\{animation:/);
 });
@@ -23,9 +33,9 @@ test("CD mode does not use a giant blurred artwork layer behind the player", () 
 
 test("a pending Home launch can be replaced by the user's next click", () => {
   for (const launcher of ["launchHomeGame", "launchHomeVinyl", "launchHomeCd"]) {
-    const start = homeSource.indexOf(`async function ${launcher}`);
+    const start = homeRaw.indexOf(`async function ${launcher}`);
     assert.notEqual(start, -1);
-    const body = homeSource.slice(start, homeSource.indexOf("\n}", start) + 2);
+    const body = squash(homeRaw.slice(start, homeRaw.indexOf("\n}", start) + 2));
     assert.doesNotMatch(body, /\|\|homeState\.slotItem\)return/);
     assert.match(body, /if\(homeState\.slotItem\)clearHomePending\(\)/);
   }
@@ -33,8 +43,8 @@ test("a pending Home launch can be replaced by the user's next click", () => {
 
 test("left-rack playback acknowledges the click before its insertion animation", () => {
   for (const launcher of ["launchHomeGame", "launchHomeVinyl", "launchHomeCd"]) {
-    const start = homeSource.indexOf(`async function ${launcher}`);
-    const body = homeSource.slice(start, homeSource.indexOf("\n}", start) + 2);
+    const start = homeRaw.indexOf(`async function ${launcher}`);
+    const body = squash(homeRaw.slice(start, homeRaw.indexOf("\n}", start) + 2));
     assert.match(body, /markHomeLaunchSource\(source\)/);
   }
   assert.match(homeCss, /\.homeSong\.launching/);
@@ -43,7 +53,7 @@ test("left-rack playback acknowledges the click before its insertion animation",
 
 test("Home freezes the hero DOM while a physical player animation is running", () => {
   assert.match(homeSource, /function homeHeroRenderLocked\(\)/);
-  assert.match(homeSource, /if\(!force&&hero\.childElementCount&&homeHeroRenderLocked\(\)\)\{homeState\.heroRenderPending=true;return;\}/);
+  assert.match(homeSource, /if\(!force&&hero\.childElementCount&&homeHeroRenderLocked\(\)\)\{homeState\.heroRenderPending=true;return;?\}/);
   assert.match(homeSource, /homeStereoScene"\)\)renderHomeHero\(true\)/);
   assert.match(homeSource, /homeCdScene"\)\)renderHomeHero\(true\)/);
 });
@@ -59,7 +69,7 @@ test("fullscreen keeps the current view and follows the native window state", ()
 
 test("Arcade titles wrap only between words at narrow widths", () => {
   assert.match(homeCss, /\.arcadeScreenInfo h2\{[^}]*overflow-wrap:normal;word-break:normal;hyphens:none/);
-  assert.match(homeCss, /@media\(max-width:850px\)\{body\[data-home-mode="arcade"\] \.homeLayout/);
+  assert.match(homeCss, /@media\(max-width:850px\)\{body\[data-home-mode="arcade"\]\.homeLayout/);
   assert.doesNotMatch(homeCss, /\.arcadeScreenInfo h2\{[^}]*overflow-wrap:anywhere/);
 });
 
