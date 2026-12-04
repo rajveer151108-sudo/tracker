@@ -13,7 +13,7 @@ const homeSource = fs.readFileSync(
   "utf8"
 );
 
-async function routePlayback({ apiResults = [{ ok: true }], contextUri = null, nowPlayingResults = [] } = {}) {
+async function routePlayback({ apiResults = [{ ok: true }], contextUri = null, nowPlayingResults = [], expect = null } = {}) {
   const calls = { api: 0, desktop: 0, nowPlaying: 0, requests: [] };
   const context = {
     document: { getElementById() {}, documentElement: {} },
@@ -33,7 +33,7 @@ async function routePlayback({ apiResults = [{ ok: true }], contextUri = null, n
     result: null,
   };
   await vm.runInNewContext(
-    `${coreSource}\nresult = playSpotifyUri("spotify:track:1234567890", ${JSON.stringify(contextUri)});`,
+    `${coreSource}\nresult = playSpotifyUri("spotify:track:1234567890", ${JSON.stringify(contextUri)}, ${JSON.stringify(expect)});`,
     context
   );
   return { calls, result: await context.result };
@@ -138,13 +138,44 @@ test("an accepted command that never starts gets one native fallback", async () 
   const stale = { state: "playing", uri: "spotify:track:OLD0000000" };
   const { calls, result } = await routePlayback({
     apiResults: [{ ok: true, status: 204 }],
-    nowPlayingResults: [stale, stale, stale],
+    nowPlayingResults: [stale, stale, stale, stale, stale],
   });
   assert.equal(calls.api, 1);
-  assert.equal(calls.nowPlaying, 3);
+  assert.equal(calls.nowPlaying, 5);
   assert.equal(calls.desktop, 1);
   assert.equal(result.source, "web-api-native-confirmation");
   assert.equal(result.ok, true);
+});
+
+test("a slow Spotify that starts after two seconds is not sent a second play command", async () => {
+  const stale = { state: "playing", uri: "spotify:track:OLD0000000" };
+  const { calls, result } = await routePlayback({
+    apiResults: [{ ok: true, status: 204 }],
+    nowPlayingResults: [stale, stale, stale, { state: "playing", uri: "spotify:track:1234567890" }],
+  });
+  assert.equal(calls.desktop, 0);
+  assert.equal(result.source, "web-api");
+});
+
+test("a relinked copy of the requested song counts as the song starting", async () => {
+  const relinked = { state: "playing", uri: "spotify:track:RELINK0000", title: "Nights", artist: "Frank Ocean" };
+  const { calls, result } = await routePlayback({
+    apiResults: [{ ok: true, status: 204 }],
+    nowPlayingResults: [relinked],
+    expect: { title: "Nights", artist: "Frank Ocean" },
+  });
+  assert.equal(calls.desktop, 0);
+  assert.equal(result.source, "web-api");
+});
+
+test("a different song with the same title by another artist is not mistaken for it", async () => {
+  const other = { state: "playing", uri: "spotify:track:OTHER00000", title: "Nights", artist: "Someone Else" };
+  const { calls } = await routePlayback({
+    apiResults: [{ ok: true, status: 204 }],
+    nowPlayingResults: [other, other, other, other, other],
+    expect: { title: "Nights", artist: "Frank Ocean" },
+  });
+  assert.equal(calls.desktop, 1);
 });
 
 test("queue selection advances the live Spotify queue instead of replacing its context", async () => {

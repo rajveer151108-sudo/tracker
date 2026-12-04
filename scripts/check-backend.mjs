@@ -37,6 +37,21 @@ if (!/source in \('spotify', 'desktop', 'lastfm', 'import', 'upload'\)/i.test(im
   throw new Error("Backend migration is missing Last.fm import permissions");
 }
 
+const dedupeMigration = await readFile(
+  new URL("../supabase/migrations/202612040001_cross_source_play_dedupe.sql", import.meta.url),
+  "utf8"
+);
+if (!/existing\.source = 'desktop'/i.test(dedupeMigration) || !/existing\.source = 'spotify'/i.test(dedupeMigration)) {
+  throw new Error("Backend migration is missing desktop/Spotify start-versus-finish duplicate matching");
+}
+const profileMigration = await readFile(
+  new URL("../supabase/migrations/202612040002_lock_profile_identity.sql", import.meta.url),
+  "utf8"
+);
+if (!/grant update \(display_name\) on public\.profiles to authenticated/i.test(profileMigration)) {
+  throw new Error("Backend migration lets users change profile identity columns");
+}
+
 for (const [label, pattern] of requirements) {
   if (!pattern.test(sql)) throw new Error(`Backend migration is missing ${label}`);
 }

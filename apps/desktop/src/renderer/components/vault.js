@@ -345,7 +345,7 @@ async function removeVaultTrack() {
   if (
     !track ||
     !confirm(
-      `Remove “${track.title}” from Vault?\n\nYour original file and Vault's managed audio copy will stay on disk.`,
+      `Remove “${track.title}” from Vault?\n\nVault's own copy of the audio and its artwork go to the Trash, so you can still restore them. Your original file is not touched.`,
     )
   )
     return;
@@ -362,7 +362,7 @@ async function removeVaultTrack() {
   }
   vaultState.selectedId = "";
   setVaultLibrary(result.library);
-  showToast("REMOVED FROM VAULT — AUDIO KEPT SAFE");
+  showToast("REMOVED FROM VAULT — COPY MOVED TO TRASH");
 }
 
 function updateVaultProgress() {

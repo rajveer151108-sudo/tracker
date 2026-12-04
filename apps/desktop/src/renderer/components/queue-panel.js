@@ -35,7 +35,7 @@ function renderQueueTrack(track, now = false, queueSteps = 1) {
   button.addEventListener("click", async () => {
     button.disabled = true;
     $("queueStatus").textContent = `Loading ${track.title}…`;
-    const result = now ? await playSpotifyUri(track.uri) : await advanceSpotifyQueue(queueSteps);
+    const result = now ? await playSpotifyUri(track.uri, null, { title: track.title, artist: track.artist }) : await advanceSpotifyQueue(queueSteps);
     button.disabled = false;
     if (!result?.ok) showToast("COULDN'T PLAY QUEUED TRACK: " + (result?.error || "SPOTIFY DID NOT RESPOND"));
     else {

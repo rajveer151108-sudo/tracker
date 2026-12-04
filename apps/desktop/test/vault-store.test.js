@@ -49,3 +49,28 @@ test("Vault de-duplicates repeated imports and removes only its library entry", 
     fs.rmSync(userData, { recursive: true, force: true });
   }
 });
+
+test("Vault moves its own unused copies to the Trash and never touches originals", async () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-vault-"));
+  const source = path.join(userData, "Demo.mp3");
+  const coverA = path.join(userData, "a.png");
+  const coverB = path.join(userData, "b.png");
+  const trashed = [];
+  try {
+    for (const file of [source, coverA, coverB]) fs.writeFileSync(file, "bytes");
+    const store = createVaultStore({ getPath: () => userData }, { trashItem: async (file) => { trashed.push(file); } });
+    const id = store.addFiles([source]).imported[0].id;
+    store.setTrackImage(id, coverA, "artwork");
+    store.setTrackImage(id, coverB, "artwork");
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(trashed.length, 1, "replaced artwork copy is trashed");
+    assert.ok(trashed[0].startsWith(path.join(userData, "Vault", "Artwork")));
+    store.remove(id);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(trashed.length, 3, "audio copy and current artwork copy are trashed on remove");
+    assert.ok(trashed.every((file) => file.startsWith(path.join(userData, "Vault"))));
+    for (const original of [source, coverA, coverB]) assert.equal(fs.existsSync(original), true);
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});

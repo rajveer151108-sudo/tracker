@@ -101,6 +101,7 @@ function clean(key, value) {
   }
   if (typeof value !== typeof DEFAULTS[key]) return undefined;
   if (typeof value === "number") {
+    if (!Number.isFinite(value)) return undefined;
     const [lo, hi] = LIMITS[key] || [0, 1000];
     return Math.min(hi, Math.max(lo, value));
   }
@@ -140,7 +141,11 @@ function createSettingsStore(app) {
 
   function save() {
     try {
-      fs.writeFileSync(file(), JSON.stringify(settings, null, 2));
+      // Write a temporary file and rename it over the old one, so a crash
+      // mid-save cannot leave a half-written file that resets every setting.
+      const temporary = `${file()}.tmp`;
+      fs.writeFileSync(temporary, JSON.stringify(settings, null, 2));
+      fs.renameSync(temporary, file());
     } catch {
       // Settings are non-critical; keep the in-memory copy if persistence fails.
     }

@@ -20,7 +20,7 @@ function titleFromFile(filePath) {
     : { artist: "Unknown artist", title: cleanText(base, 180) || "Untitled" };
 }
 
-function createVaultStore(app) {
+function createVaultStore(app, { trashItem = null } = {}) {
   const root = () => path.join(app.getPath("userData"), "Vault");
   const indexFile = () => path.join(root(), "library.json");
   let state = { version: 1, backgroundPath: "", tracks: [] };
@@ -29,6 +29,31 @@ function createVaultStore(app) {
   function ensureDirectories() {
     for (const folder of [root(), path.join(root(), "Audio"), path.join(root(), "Artwork"), path.join(root(), "Backgrounds")]) {
       fs.mkdirSync(folder, { recursive: true });
+    }
+  }
+
+  // Managed copies that Vault no longer uses go to the macOS Trash, so they stop
+  // taking space (and stop holding unreleased music) but can still be
+  // recovered. Only files inside Vault's own folder are ever touched, never
+  // the user's original files, and never a file another entry still uses.
+  function isManagedFile(filePath) {
+    if (!filePath) return false;
+    const relative = path.relative(root(), path.resolve(filePath));
+    return !!relative && !relative.startsWith("..") && !path.isAbsolute(relative);
+  }
+
+  function stillReferenced(filePath) {
+    return state.backgroundPath === filePath
+      || state.tracks.some((track) => track.audioPath === filePath || track.artworkPath === filePath || track.backgroundPath === filePath);
+  }
+
+  function discard(...filePaths) {
+    if (typeof trashItem !== "function") return;
+    for (const filePath of filePaths) {
+      if (!isManagedFile(filePath) || stillReferenced(filePath) || !fs.existsSync(filePath)) continue;
+      Promise.resolve()
+        .then(() => trashItem(filePath))
+        .catch(() => {});
     }
   }
 
@@ -183,8 +208,10 @@ function createVaultStore(app) {
     if (!save()) {
       track[field] = previousPath;
       track.updatedAt = previousUpdatedAt;
+      discard(target);
       return { ok: false, error: "Vault could not save that image" };
     }
+    discard(previousPath);
     return { ok: true, track: publicTrack(track), library: snapshot() };
   }
 
@@ -196,8 +223,10 @@ function createVaultStore(app) {
     state.backgroundPath = target;
     if (!save()) {
       state.backgroundPath = previous;
+      discard(target);
       return { ok: false, error: "Vault could not save that background" };
     }
+    discard(previous);
     return { ok: true, library: snapshot() };
   }
 
@@ -211,8 +240,14 @@ function createVaultStore(app) {
 
   function clearBackground() {
     load();
+    const previous = state.backgroundPath;
     state.backgroundPath = "";
-    return save() ? { ok: true, library: snapshot() } : { ok: false, error: "Vault could not clear that background" };
+    if (!save()) {
+      state.backgroundPath = previous;
+      return { ok: false, error: "Vault could not clear that background" };
+    }
+    discard(previous);
+    return { ok: true, library: snapshot() };
   }
 
   function remove(idValue) {
@@ -225,6 +260,7 @@ function createVaultStore(app) {
       state.tracks.splice(index, 0, track);
       return { ok: false, removed: false, error: "Vault could not update its library" };
     }
+    discard(track.audioPath, track.artworkPath, track.backgroundPath);
     return { ok: true, removed: true, library: snapshot() };
   }
 

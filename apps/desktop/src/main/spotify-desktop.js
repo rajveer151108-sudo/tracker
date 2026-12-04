@@ -115,17 +115,26 @@ function createSpotifyDesktop({ app, getWindow }) {
     if (typeof uri !== "string" || !URI_RE.test(uri)) {
       return { ok: false, error: "That isn't a Spotify link" };
     }
+    // If the Web API command already got through, Spotify is playing this
+    // song now. Sending "play track" again would restart it from 0:00 and can
+    // raise Spotify's window, so only resume or confirm in that case.
+    const current = await readSpotify();
+    const alreadyLoaded = current?.uri === uri && (current.state === "playing" || current.state === "paused");
+    if (alreadyLoaded && current.state === "playing") return { ok: true, alreadyPlaying: true };
     const win = getWindow();
     const releaseShield = shieldAfterglow(win);
     let command = `play track "${uri}"`;
-    if (typeof context === "string" && URI_RE.test(context)) command += ` in context "${context}"`;
+    if (alreadyLoaded) command = "play";
+    else if (typeof context === "string" && URI_RE.test(context)) command += ` in context "${context}"`;
     const { error, stderr } = await runAppleScript(`tell application "Spotify" to ${command}`, 6000);
     restoreAfterglowFocus(win);
     // Keep the foreground command as short as possible, then correct Spotify's
     // occasional resume position without giving its window another chance to
-    // take focus.
-    if (!error) {
+    // take focus. A resumed song keeps its place.
+    if (!error && !alreadyLoaded) {
       setTimeout(() => runAppleScript('tell application "Spotify" to set player position to 0'), 80);
+    }
+    if (!error) {
       // Spotify occasionally raises its window a beat after acknowledging the
       // command. One delayed reclaim prevents those intermittent escapes
       // without the repeated focus bouncing the older implementation caused.

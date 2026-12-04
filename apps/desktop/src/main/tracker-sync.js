@@ -27,6 +27,20 @@ function normaliseTrack(track, now = Date.now()) {
   };
 }
 
+// A rejected upload is either temporary (offline, login refresh, rate limit,
+// server trouble) and worth retrying, or permanent: the server will refuse
+// this exact play forever. Permanent failures must not block the queue.
+function isPermanentUploadFailure(status) {
+  return Number.isInteger(status) && status >= 400 && status < 500
+    && status !== 401 && status !== 403 && status !== 408 && status !== 429;
+}
+
+function writeFileAtomic(file, data, options) {
+  const temporary = `${file}.tmp`;
+  fs.writeFileSync(temporary, data, options);
+  fs.renameSync(temporary, file);
+}
+
 function hasReachedPlayThreshold(track) {
   return track.positionSec * 1000 >= Math.min(30_000, track.durationMs / 2);
 }
@@ -34,6 +48,9 @@ function hasReachedPlayThreshold(track) {
 function createTrackerSync({ app, safeStorage, getWindow }) {
   const authFile = () => path.join(app.getPath("userData"), "tracker-auth.json");
   const queueFile = () => path.join(app.getPath("userData"), "tracker-sync-queue.json");
+  // Plays the server refused for good are kept here (not thrown away) so they
+  // can be inspected, instead of blocking every later play from syncing.
+  const rejectedFile = () => path.join(app.getPath("userData"), "tracker-sync-rejected.json");
   let auth = null;
   let queue = [];
   let observation = null;
@@ -49,7 +66,17 @@ function createTrackerSync({ app, safeStorage, getWindow }) {
 
   function saveQueue() {
     try {
-      fs.writeFileSync(queueFile(), JSON.stringify(queue), { mode: 0o600 });
+      writeFileAtomic(queueFile(), JSON.stringify(queue), { mode: 0o600 });
+    } catch {}
+  }
+
+  function setAside(item, reason) {
+    try {
+      let rejected = [];
+      try { rejected = JSON.parse(fs.readFileSync(rejectedFile(), "utf8")); } catch {}
+      if (!Array.isArray(rejected)) rejected = [];
+      rejected.push({ ...item, rejectedAt: new Date().toISOString(), reason: clip(reason, 300) });
+      writeFileAtomic(rejectedFile(), JSON.stringify(rejected.slice(-MAX_QUEUE)), { mode: 0o600 });
     } catch {}
   }
 
@@ -61,7 +88,7 @@ function createTrackerSync({ app, safeStorage, getWindow }) {
       }
       if (!safeStorage.isEncryptionAvailable()) return;
       const data = safeStorage.encryptString(JSON.stringify(auth)).toString("base64");
-      fs.writeFileSync(authFile(), JSON.stringify({ encrypted: true, data }), { mode: 0o600 });
+      writeFileAtomic(authFile(), JSON.stringify({ encrypted: true, data }), { mode: 0o600 });
     } catch {}
   }
 
@@ -162,7 +189,7 @@ function createTrackerSync({ app, safeStorage, getWindow }) {
     }
   }
 
-  async function request(endpoint, options = {}) {
+  async function request(endpoint, options = {}, retried = false) {
     if (!(await refreshAuth())) throw new Error("Not connected");
     const response = await fetch(`${auth.supabaseUrl}/rest/v1/${endpoint}`, {
       ...options,
@@ -173,9 +200,11 @@ function createTrackerSync({ app, safeStorage, getWindow }) {
         ...(options.headers || {}),
       },
     });
-    if (response.status === 401) {
+    // Retry a rejected login once with a fresh token. If the server still says
+    // 401, stop here instead of refreshing in an endless loop.
+    if (response.status === 401 && !retried && auth) {
       auth.expiresAt = 0;
-      if (await refreshAuth()) return request(endpoint, options);
+      if (await refreshAuth()) return request(endpoint, options, true);
     }
     return response;
   }
@@ -194,16 +223,28 @@ function createTrackerSync({ app, safeStorage, getWindow }) {
       method: "POST",
       body: JSON.stringify(row),
     });
-    if (!response.ok) throw new Error(`Play upload failed (${response.status})`);
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      const error = new Error(`Play upload failed (${response.status})${detail ? `: ${detail.slice(0, 200)}` : ""}`);
+      error.status = response.status;
+      throw error;
+    }
   }
 
   async function flush() {
     if (flushing || !auth || queue.length === 0) return;
     flushing = true;
     try {
-      while (queue.length) {
-        await upload(queue[0]);
-        queue.shift();
+      while (queue.length && auth) {
+        const item = queue[0];
+        try {
+          await upload(item);
+        } catch (error) {
+          // A brand-new account can briefly lack its profile row; retry that.
+          if (!isPermanentUploadFailure(error?.status) || /profile is not ready/i.test(error.message)) throw error;
+          setAside(item, error.message);
+        }
+        if (queue[0] === item) queue.shift();
         saveQueue();
         emitStatus({ synced: true });
       }
@@ -244,4 +285,4 @@ function createTrackerSync({ app, safeStorage, getWindow }) {
   return { load, connect, disconnect, observe, flush, status: () => emitStatus() };
 }
 
-module.exports = { createTrackerSync, normaliseTrack, hasReachedPlayThreshold };
+module.exports = { createTrackerSync, normaliseTrack, hasReachedPlayThreshold, isPermanentUploadFailure };

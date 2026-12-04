@@ -601,7 +601,7 @@ function homePlaybackContext(item) {
 async function homePlay(item) {
   if (!item?.uri) return false;
   if (homeState.pendingUri === item.uri) homeState.pendingCommandAt = Date.now();
-  const result = await playSpotifyUri(item.uri, homePlaybackContext(item));
+  const result = await playSpotifyUri(item.uri, homePlaybackContext(item), { title: item.title, artist: item.sub });
   showToast(result?.ok ? `PLAYING: ${item.title}` : `COULDN'T PLAY: ${result?.error || "UNKNOWN ERROR"}`);
   if (result?.ok) {
     setTimeout(poll, 120);

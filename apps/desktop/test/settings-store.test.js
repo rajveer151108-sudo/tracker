@@ -213,3 +213,19 @@ test("Director always keeps at least one available style and glow", () => {
     fs.rmSync(userData, { recursive: true, force: true });
   }
 });
+
+test("non-numbers never reach numeric settings, and saves leave a complete file", () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-settings-"));
+  try {
+    const store = createSettingsStore({ getPath: () => userData });
+    store.load();
+    store.update({ lyricsSize: Number.NaN, glowStrength: Infinity });
+    assert.equal(store.get().lyricsSize, 30);
+    assert.equal(store.get().glowStrength, 100);
+    store.update({ lyricsSize: 64 });
+    assert.equal(JSON.parse(fs.readFileSync(path.join(userData, "settings.json"), "utf8")).lyricsSize, 64);
+    assert.equal(fs.existsSync(path.join(userData, "settings.json.tmp")), false);
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});

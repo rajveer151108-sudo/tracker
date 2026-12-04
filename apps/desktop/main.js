@@ -36,7 +36,7 @@ const settingsStore = createSettingsStore(app);
 const songPresets = createSongPresetsStore(app);
 const lyrics = createLyricsService(settingsStore.get);
 const genre = createGenreService(app);
-const vaultStore = createVaultStore(app);
+const vaultStore = createVaultStore(app, { trashItem: (filePath) => shell.trashItem(filePath) });
 
 let mainWindow = null;
 let immersive = false;

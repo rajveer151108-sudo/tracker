@@ -31,6 +31,14 @@ const ALLOWED_PATHS = [
   /^\/playlists\/[A-Za-z0-9]+\/(items|tracks)(\?|$)/,
 ];
 
+// Write to a temporary file, then rename over the old one, so a crash or a
+// full disk mid-save never leaves a half-written (unreadable) file behind.
+function writeFileAtomic(file, data, options) {
+  const temporary = `${file}.tmp`;
+  fs.writeFileSync(temporary, data, options);
+  fs.renameSync(temporary, file);
+}
+
 const base64Url = (buffer) => buffer.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const PLAYLIST_ID_RE = /^[A-Za-z0-9]{10,40}$/;
 
@@ -109,6 +117,7 @@ function createSpotifyLibrary({ app, safeStorage, shell, isSpotifyUri }) {
   const historyFile = () => path.join(app.getPath("userData"), "history.json");
   let auth = null;
   let history = null;
+  let refreshing = null;
 
   function saveAuth() {
     try {
@@ -116,10 +125,11 @@ function createSpotifyLibrary({ app, safeStorage, shell, isSpotifyUri }) {
         fs.rmSync(authFile(), { force: true });
         return;
       }
-      const json = JSON.stringify(auth);
-      const encrypted = safeStorage.isEncryptionAvailable();
-      const data = encrypted ? safeStorage.encryptString(json).toString("base64") : Buffer.from(json).toString("base64");
-      fs.writeFileSync(authFile(), JSON.stringify({ encrypted, data }), { mode: 0o600 });
+      // Never write the Spotify login to disk unencrypted. Without Keychain
+      // encryption the login simply lasts for this session, like Tracker's.
+      if (!safeStorage.isEncryptionAvailable()) return;
+      const data = safeStorage.encryptString(JSON.stringify(auth)).toString("base64");
+      writeFileAtomic(authFile(), JSON.stringify({ encrypted: true, data }), { mode: 0o600 });
     } catch {
       // Login state remains available in memory for this session.
     }
@@ -143,7 +153,13 @@ function createSpotifyLibrary({ app, safeStorage, shell, isSpotifyUri }) {
       body: new URLSearchParams({ client_id: CLIENT_ID, ...params }).toString(),
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error_description || data.error || `HTTP ${response.status}`);
+    if (!response.ok) {
+      const error = new Error(data.error_description || data.error || `HTTP ${response.status}`);
+      // 400/401 from the token endpoint mean Spotify rejected this login
+      // (revoked, expired or replaced). Anything else (5xx, 429) is temporary.
+      error.permanent = response.status === 400 || response.status === 401;
+      throw error;
+    }
     return {
       access: data.access_token,
       refresh: data.refresh_token || auth?.refresh || null,
@@ -155,15 +171,31 @@ function createSpotifyLibrary({ app, safeStorage, shell, isSpotifyUri }) {
   async function getToken() {
     if (!auth) return null;
     if (Date.now() < auth.expiresAt) return auth.access;
-    try {
-      auth = await tokenRequest({ grant_type: "refresh_token", refresh_token: auth.refresh });
-      saveAuth();
-      return auth.access;
-    } catch {
-      auth = null;
-      saveAuth();
-      return null;
+    // Home fires several Spotify requests at once. Share one refresh between
+    // them: parallel refreshes race on Spotify's rotating refresh token, and
+    // the losers used to wipe the login that the winner had just renewed.
+    if (!refreshing) {
+      const current = auth;
+      refreshing = tokenRequest({ grant_type: "refresh_token", refresh_token: current.refresh })
+        .then((next) => {
+          if (auth === current) {
+            auth = next;
+            saveAuth();
+          }
+          return auth?.access || null;
+        })
+        .catch((error) => {
+          // Only forget the login when Spotify says it is no longer valid.
+          // Offline moments and Spotify outages keep it for the next try.
+          if (error?.permanent && auth === current) {
+            auth = null;
+            saveAuth();
+          }
+          return null;
+        })
+        .finally(() => { refreshing = null; });
     }
+    return refreshing;
   }
 
   function login() {
@@ -241,7 +273,11 @@ function createSpotifyLibrary({ app, safeStorage, shell, isSpotifyUri }) {
     }
     try {
       const token = await getToken();
-      if (!token) return { ok: false, status: 401, error: "Not connected" };
+      if (!token) {
+        return auth
+          ? { ok: false, status: 0, error: "Couldn't reach Spotify to renew your login. Try again in a moment." }
+          : { ok: false, status: 401, error: "Not connected" };
+      }
       const response = await fetch(`https://api.spotify.com/v1${request.path}`, {
         method: request.method,
         headers: { Authorization: `Bearer ${token}`, ...(request.body ? { "Content-Type": "application/json" } : {}) },
@@ -308,11 +344,12 @@ function createSpotifyLibrary({ app, safeStorage, shell, isSpotifyUri }) {
       at: Date.now(),
     });
     if (list.length > 300) list.length = 300;
-    try { fs.writeFileSync(historyFile(), JSON.stringify(list)); } catch {}
+    try { writeFileAtomic(historyFile(), JSON.stringify(list)); } catch {}
   }
 
   function logout() {
     auth = null;
+    refreshing = null;
     saveAuth();
     return true;
   }

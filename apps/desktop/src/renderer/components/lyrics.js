@@ -370,7 +370,7 @@
     refreshLyricBoxSizing();
   }
 
-  const BOX_FIT_LAYOUTS = new Set(["wordstream", "wordstack", "kinetic", "morphstack", "prism", "buildstack", "ribbon"]);
+  const BOX_FIT_LAYOUTS = new Set(["flash", "wordstream", "wordstack", "kinetic", "morphstack", "prism", "buildstack", "ribbon"]);
   function refreshLyricBoxSizing() {
     if (!window.LyricBox) return;
     const stage = $("stage");
@@ -399,9 +399,15 @@
     const boxLayout = settings.lyricsFit && BOX_FIT_LAYOUTS.has(layout);
     lineEls.forEach((el) => {
       if (!boxLayout) return el.style.removeProperty("--lyric-box-font");
-      const fitMetrics = layout === "prism"
-        ? { ...metrics, width: metrics.width * .74 }
-        : metrics;
+      // Flash line: measure how big this line can be while staying on ONE
+      // row of the flash stage. CSS keeps the normal size for short lines and
+      // only shrinks long ones (down to 62%), so lines stop jumping between
+      // one, two and three rows (which moved the text up and down).
+      const fitMetrics = layout === "flash"
+        ? { width: Math.min(window.innerWidth * .84, 1180), height: 100000 }
+        : layout === "prism"
+          ? { ...metrics, width: metrics.width * .74 }
+          : metrics;
       const fontSize = window.LyricBox.fitTextToLyricBox(el.dataset.lyric || el.textContent, fitMetrics, {
         max: Math.min(immersiveNow ? 460 : 420, compositionCap),
         lineHeight: layout === "wordstream" ? 1.12 : .96,

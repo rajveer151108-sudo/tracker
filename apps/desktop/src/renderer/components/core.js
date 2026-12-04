@@ -27,15 +27,31 @@ const $ = (id) => document.getElementById(id);
       clearTimeout(timer);
     }
   }
-  async function confirmSpotifyUri(uri) {
+  const comparableTitle = (value) => String(value || "").toLowerCase()
+    .replace(/\s+-\s+.*$/, "").replace(/\s*[([].*?[)\]]/g, "").replace(/\s+/g, " ").trim();
+  const firstArtist = (value) => String(value || "").toLowerCase().split(/,|&| feat\.? | x /)[0].trim();
+  // Spotify sometimes plays a different copy of the same song (regional
+  // relinking, remasters), which has a different id. Treat a matching title
+  // and lead artist as the requested song too, so it is not started twice.
+  function spotifyTrackMatches(snapshot, uri, expect = null) {
+    if (!snapshot || !(snapshot.state === "playing" || snapshot.state === "paused")) return false;
+    if (String(snapshot.uri || snapshot.id || "") === uri) return true;
+    const title = comparableTitle(expect?.title);
+    if (!title || comparableTitle(snapshot.title) !== title) return false;
+    const artist = firstArtist(expect?.artist);
+    return !artist || firstArtist(snapshot.artist) === artist || String(snapshot.artist || "").toLowerCase().includes(artist);
+  }
+  async function confirmSpotifyUri(uri, expect = null) {
     // A 204 only means Spotify accepted the request. Some desktop sessions
-    // acknowledge it but never move the player. Give the API a short window
-    // to settle, then let the native command take over exactly once.
-    for (const delay of [120, 280, 520]) {
+    // acknowledge it but never move the player. Give the API about three
+    // seconds to settle (a slow Spotify often needs more than one), then let
+    // the native command take over exactly once. Sending that second command
+    // too early is what made songs pause, restart from 0:00 or pull the
+    // Spotify window to the front.
+    for (const delay of [120, 280, 520, 800, 1100]) {
       await playbackWait(delay);
-      const snapshot = await readSpotifySnapshot(720);
-      const active = snapshot?.state === "playing" || snapshot?.state === "paused";
-      if (active && String(snapshot?.uri || snapshot?.id || "") === uri) return true;
+      const snapshot = await readSpotifySnapshot(900);
+      if (spotifyTrackMatches(snapshot, uri, expect)) return true;
     }
     return false;
   }
@@ -51,7 +67,7 @@ const $ = (id) => document.getElementById(id);
       || null;
   }
 
-  async function playSpotifyUri(uri, context = null) {
+  async function playSpotifyUri(uri, context = null, expect = null) {
     // Spotify's playback API is asynchronous: a successful 204 means the
     // command was accepted, even when now-playing has not caught up yet. Do
     // not poll and resend that accepted command; duplicate play requests make
@@ -65,7 +81,7 @@ const $ = (id) => document.getElementById(id);
     const nativeContext = typeof context === "string" ? context : null;
     let remote = await requestPlay(spotifyPlaybackBody(uri, context));
     if (remote?.ok) {
-      if (await confirmSpotifyUri(uri)) return { ...remote, source: "web-api" };
+      if (await confirmSpotifyUri(uri, expect)) return { ...remote, source: "web-api" };
       const fallback = await window.tracker.playUri(uri, nativeContext)
         .catch((error) => ({ ok: false, error: error?.message }));
       if (fallback?.ok) return { ...fallback, source: "web-api-native-confirmation" };
@@ -77,7 +93,7 @@ const $ = (id) => document.getElementById(id);
     if (context && /^spotify:(?:track|episode):/.test(uri)) {
       remote = await requestPlay(spotifyPlaybackBody(uri));
       if (remote?.ok) {
-        if (await confirmSpotifyUri(uri)) return { ...remote, source: "web-api-direct" };
+        if (await confirmSpotifyUri(uri, expect)) return { ...remote, source: "web-api-direct" };
         const fallback = await window.tracker.playUri(uri)
           .catch((error) => ({ ok: false, error: error?.message }));
         if (fallback?.ok) return { ...fallback, source: "web-api-direct-native-confirmation" };
@@ -102,7 +118,7 @@ const $ = (id) => document.getElementById(id);
           remote = await requestPlay(spotifyPlaybackBody(uri, context), device.id);
           if (!remote?.ok && context) remote = await requestPlay(spotifyPlaybackBody(uri), device.id);
           if (remote?.ok) {
-            if (await confirmSpotifyUri(uri)) return { ...remote, source: "web-api-device" };
+            if (await confirmSpotifyUri(uri, expect)) return { ...remote, source: "web-api-device" };
             const fallback = await window.tracker.playUri(uri, nativeContext)
               .catch((error) => ({ ok: false, error: error?.message }));
             if (fallback?.ok) return { ...fallback, source: "web-api-device-native-confirmation" };

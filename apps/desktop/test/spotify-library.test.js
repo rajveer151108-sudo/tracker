@@ -75,3 +75,83 @@ test("public playlist parsing rejects mismatched and malformed embeds", () => {
   assert.equal(parsePlaylistEmbed(html, "37i9dQZF1DXcBWIGoYBM5M", isSpotifyUri), null);
   assert.equal(parsePlaylistEmbed(html, "bad!", isSpotifyUri), null);
 });
+
+// ---------------------------------------------------------------------------
+// Login refresh: parallel requests share one refresh, and only a real
+// rejection from Spotify forgets the login.
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { createSpotifyLibrary } = require("../src/main/spotify-library");
+
+function libraryHarness(storedAuth) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-spotify-"));
+  const safeStorage = {
+    isEncryptionAvailable: () => true,
+    encryptString: (text) => Buffer.from(`enc:${text}`),
+    decryptString: (buffer) => buffer.toString("utf8").replace(/^enc:/, ""),
+  };
+  if (storedAuth) {
+    const data = safeStorage.encryptString(JSON.stringify(storedAuth)).toString("base64");
+    fs.writeFileSync(path.join(dir, "spotify-auth.json"), JSON.stringify({ encrypted: true, data }));
+  }
+  const library = createSpotifyLibrary({
+    app: { getPath: (name) => (name === "home" ? dir : dir) },
+    safeStorage,
+    shell: { openExternal() {} },
+    isSpotifyUri,
+  });
+  library.loadAuth();
+  return { dir, library };
+}
+
+function withFetch(handler, run) {
+  const original = globalThis.fetch;
+  globalThis.fetch = handler;
+  return Promise.resolve().then(run).finally(() => { globalThis.fetch = original; });
+}
+
+const jsonResponse = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+const EXPIRED = { access: "old", refresh: "r1", scope: "user-library-read", expiresAt: 0 };
+
+test("parallel Spotify requests share a single token refresh", async () => {
+  const { library } = libraryHarness(EXPIRED);
+  let refreshes = 0;
+  await withFetch(async (url) => {
+    if (String(url).includes("/api/token")) {
+      refreshes++;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return jsonResponse(200, { access_token: "new", refresh_token: "r2", expires_in: 3600 });
+    }
+    return jsonResponse(200, { ok: true });
+  }, async () => {
+    const results = await Promise.all([library.api("/me"), library.api("/me/tracks?limit=1"), library.api("/me/player/queue"), library.api("/me/playlists")]);
+    assert.equal(refreshes, 1);
+    assert.ok(results.every((result) => result.ok));
+    assert.equal(library.status().connected, true);
+  });
+});
+
+test("an offline refresh keeps the saved Spotify login", async () => {
+  const { dir, library } = libraryHarness(EXPIRED);
+  await withFetch(async () => { throw new TypeError("fetch failed"); }, async () => {
+    const result = await library.api("/me");
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 0);
+    assert.equal(library.status().connected, true);
+    assert.ok(fs.existsSync(path.join(dir, "spotify-auth.json")));
+  });
+});
+
+test("a Spotify outage keeps the login, a revoked login forgets it", async () => {
+  const { library } = libraryHarness(EXPIRED);
+  await withFetch(async () => jsonResponse(503, { error: "server_error" }), async () => {
+    await library.api("/me");
+    assert.equal(library.status().connected, true);
+  });
+  await withFetch(async () => jsonResponse(400, { error: "invalid_grant" }), async () => {
+    const result = await library.api("/me");
+    assert.equal(result.status, 401);
+    assert.equal(library.status().connected, false);
+  });
+});
