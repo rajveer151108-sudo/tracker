@@ -15,7 +15,7 @@
   let buildTarget = 0, build = 0, duckTarget = 0, duck = 0, dropTarget = 0, drop = 0, emotionTarget = 0, emotion = 0;
   let syllableTarget = 0, syllable = 0, phraseTarget = 0, phrase = 0, sibilanceTarget = 0, sibilance = 0;
   let lastShadow = "", lastRing = "";
-  let enabled = false, frameMs = 33, lastFrameT = 0, framePhase = 0;
+  let enabled = false, frameMs = 33, lastFrameT = 0, framePhase = 0, onsetPending = false;
 
   function layout() {
     ringwrap.style.display = style === "rotate" || style === "comet" ? "block" : "none";
@@ -48,7 +48,16 @@
       beatTarget = Math.max(0, Math.min(1.5, motion));
       return;
     }
-    beatTarget = Math.max(0, Math.min(1.5, motion?.impact || 0));
+    const nextBeat = Math.max(0, Math.min(1.5, motion?.impact || 0));
+    const nextDrop = Math.max(0, Math.min(1.5, motion?.drop || 0));
+    // A fresh hit skips the frame-rate limiter and the smoothing ramp: the next
+    // frame draws it, so the glow lands on the beat instead of a few frames after.
+    if (nextBeat > beat + 0.18 || nextDrop > drop + 0.2) {
+      beat = Math.max(beat, nextBeat * 0.8);
+      drop = Math.max(drop, nextDrop * 0.7);
+      onsetPending = true;
+    }
+    beatTarget = nextBeat;
     energyTarget = Math.max(0, Math.min(1.5, motion?.energy || 0));
     vocalTarget = Math.max(0, Math.min(1.5, motion?.vocal || 0));
     liftTarget = Math.max(0, Math.min(1.5, motion?.lift || 0));
@@ -66,7 +75,8 @@
   function render(tNow) {
     requestAnimationFrame(render);
     const wantedMs = enabled ? frameMs : 250;
-    if (tNow - lastFrameT < wantedMs - 1) return;
+    if (!onsetPending && tNow - lastFrameT < wantedMs - 1) return;
+    onsetPending = false;
     const elapsed = lastFrameT ? tNow - lastFrameT : wantedMs;
     lastFrameT = tNow;
     const frames = Math.max(1, elapsed / 16.67);

@@ -5,6 +5,7 @@
   let productionSpectrumReady = false;
   let beatOn = false, beatStarting = false;
   let pulse = 0, avgBass = 0, lastBeat = 0, outLevel = 0, lastSend = 0, lastBass = 0, peak = 0;
+  let sendPeak = 0, sendUrgent = false, prevDropFlash = 0;
   let motionEnergy = 0, motionVocal = 0, motionLift = 0, motionSyllable = 0, motionPhrase = 0, motionSibilance = 0;
   let energyPeak = 0.08, vocalPeak = 0.08, vocalFloor = 0.015, fluxPeak = 0.025;
   let motionShort = 0, motionLong = 0, motionBuild = 0, motionDuck = 0, dropFlash = 0, dropArmedUntil = 0;
@@ -464,7 +465,19 @@
       sway,
       shake,
     });
-    if (tNow - lastSend > 45) { lastSend = tNow; window.tracker.sendBeat(motion); }
+    // Hits go to the glow right away instead of waiting for the next 45 ms slot,
+    // and the loudest impact since the last send is kept so a short transient
+    // that lands between two sends is never swallowed.
+    sendPeak = Math.max(sendPeak, motion.impact || 0);
+    if (beatHit || (dropFlash > 0.35 && prevDropFlash <= 0.35)) sendUrgent = true;
+    prevDropFlash = dropFlash;
+    if (tNow - lastSend > (sendUrgent ? 8 : 33)) {
+      lastSend = tNow;
+      sendUrgent = false;
+      if (sendPeak > motion.impact) motion.impact = sendPeak;
+      sendPeak = 0;
+      window.tracker.sendBeat(motion);
+    }
   }
 
 

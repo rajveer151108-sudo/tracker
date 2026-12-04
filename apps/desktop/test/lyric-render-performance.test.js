@@ -25,7 +25,7 @@ test("expensive audio analysis is cached below the visual frame rate", () => {
   assert.match(beatSource, /tNow - lastVoiceAnalysis >= 30/);
   assert.match(beatSource, /tNow - lastProductionAnalysis >= 45/);
   assert.match(beatSource, /if \(productionDue\) \{\s*const structure = audioStructureDetector\.update/);
-  assert.match(beatSource, /tNow - lastSend > 45/);
+  assert.match(beatSource, /tNow - lastSend > \(sendUrgent \? 8 : 33\)/);
 });
 
 test("creative words use gap-aware attacks and a small presentation lead", () => {
