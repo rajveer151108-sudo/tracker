@@ -219,7 +219,7 @@ export default function Playlists({ embedded = false }: { embedded?: boolean }) 
     return (
       <main className={embedded ? "file-playlists" : "shell"}>
         <h2>Your playlists</h2>
-        <p className="muted">Log in on the Dashboard first, then come back here.</p>
+        <p className="muted">Sign in on Overview first, then come back here.</p>
       </main>
     );
   }

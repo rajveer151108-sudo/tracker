@@ -552,13 +552,14 @@
     setLyricOffset(0);
     lastInfo = { id: np.id, title: np.title, artist: np.artist, album: np.album, durationSec: np.durationMs / 1000 };
     clearLyrics();
-    document.body.dataset.genre = ""; $("genre").textContent = "";
+    document.body.dataset.genre = ""; $("genre").textContent = ""; currentGenreLabel = "";
     applyFeel();
     window.tracker.genre({ id: np.id, title: np.title, artist: np.artist, album: np.album }).then((g) => {
       if (trackId !== gid || generation !== lyricsGeneration || !g) return;
       document.body.dataset.genre = g.bucket || "other";      // CSS can key off body[data-genre="rap"] etc.
       applyFeel();
-      $("genre").textContent = g.raw || "";
+      currentGenreLabel = g.raw || "";
+      if (document.body.dataset.view !== "vault") $("genre").textContent = currentGenreLabel;
       if (typeof updateVisualTrackContext === "function") updateVisualTrackContext(np, { genre: g.bucket || "other" });
     }).catch(() => {});
     if (!settings.showLyrics) { setNotice("Lyrics are off. Turn them on in settings."); return; }
@@ -590,6 +591,18 @@
     }
   }
 
+  let currentGenreLabel = "";
+  let headerSwapTimer = 0;
+  function animateHeaderSwap() {
+    const header = document.querySelector("header");
+    if (!header) return;
+    header.classList.remove("track-swap");
+    void header.offsetWidth;
+    header.classList.add("track-swap");
+    clearTimeout(headerSwapTimer);
+    headerSwapTimer = setTimeout(() => header.classList.remove("track-swap"), 700);
+  }
+
   async function poll() {
     if (pollInFlight) return;
     pollInFlight = true;
@@ -606,6 +619,9 @@
         $("title").textContent = np.title;
         $("artist").textContent = np.artist;
         $("album").textContent = np.album;
+        // Vault borrows the header's tag line; give it back once Vault closes.
+        if (document.body.dataset.view !== "vault" && $("genre").textContent !== currentGenreLabel) $("genre").textContent = currentGenreLabel;
+        if (trackChanged && trackId) animateHeaderSwap();
         if (np.artwork && $("cover").getAttribute("src") !== np.artwork) {
           $("cover").src = np.artwork;
           $("cover").style.visibility = "visible";
@@ -655,7 +671,7 @@
         if (trackId !== null) lyricsGeneration++;
         trackId = null; clearLyrics();
         if (typeof endVisualTrack === "function") endVisualTrack();
-        document.body.dataset.genre = ""; $("genre").textContent = "";
+        document.body.dataset.genre = ""; $("genre").textContent = ""; currentGenreLabel = "";
         $("title").textContent = np.state === "closed" ? "Spotify is not open" : "Nothing playing";
         $("artist").textContent = ""; $("album").textContent = "";
         setNotice(np.state === "error" ? ("Could not read Spotify: " + (np.message || "")) : "Press play in Spotify.");

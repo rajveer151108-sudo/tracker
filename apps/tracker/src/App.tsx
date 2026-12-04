@@ -18,33 +18,52 @@ function timeAgo(iso: string): string {
   return `${Math.round(hrs / 24)} d ago`;
 }
 
-function RankList({ title, label, items, tone }: { title: string; label: string; items: Ranked[]; tone: string }) {
+function ChartColumn({ title, items, emptyHint }: { title: string; items: Ranked[]; emptyHint: string }) {
   const max = Math.max(1, ...items.map((item) => Number(item.n) || 0));
   return (
-    <section className={`card rank-card ${tone}`}>
-      <header className="section-head">
-        <div><span className="eyebrow">{label}</span><h3>{title}</h3></div>
-        <span className="section-count">TOP {Math.min(items.length, 6).toString().padStart(2, "0")}</span>
-      </header>
+    <section className="chart" aria-label={title}>
+      <h3 className="chart-title">{title}</h3>
       {items.length === 0 ? (
-        <div className="empty-state"><span>NO SIGNAL</span><p>Play a few tracks and this panel will wake up.</p></div>
+        <p className="chart-empty">{emptyHint}</p>
       ) : (
-        <ol className="list signal-list">
-          {items.slice(0, 6).map((r, i) => (
-            <li key={r.name + (r.artist ?? "")} style={{ "--signal": `${Math.max(8, (Number(r.n) / max) * 100)}%` } as CSSProperties}>
-              <span className="rank">{String(i + 1).padStart(2, "0")}</span>
-              <img src={r.image ?? undefined} alt="" className="cover" />
-              <div className="meta">
-                <strong>{r.name}</strong>
-                {r.artist && <span>{r.artist}</span>}
+        <ol className="chart-list">
+          {items.slice(0, 8).map((r, i) => (
+            <li key={r.name + (r.artist ?? "")} style={{ "--share": `${Math.max(6, (Number(r.n) / max) * 100)}%` } as CSSProperties}>
+              <span className="chart-pos">{i + 1}</span>
+              {r.image ? <img src={r.image} alt="" className="chart-art" loading="lazy" /> : <span className="chart-art chart-art-empty" aria-hidden="true" />}
+              <div className="chart-meta">
+                <strong title={r.name}>{r.name}</strong>
+                {r.artist && <span title={r.artist}>{r.artist}</span>}
+                <i className="chart-bar" aria-hidden="true" />
               </div>
-              <span className="count"><b>{Number(r.n).toLocaleString()}</b><small>plays</small></span>
+              <span className="chart-plays"><b>{Number(r.n).toLocaleString()}</b> {Number(r.n) === 1 ? "play" : "plays"}</span>
             </li>
           ))}
         </ol>
       )}
     </section>
   );
+}
+
+function dayLabel(iso: string): string {
+  const date = new Date(iso);
+  const today = new Date();
+  const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diff = Math.round((start(today) - start(date)) / 86400000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  return date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
+}
+
+function groupByDay(rows: Recent[]) {
+  const groups: { label: string; rows: Recent[] }[] = [];
+  for (const row of rows) {
+    const label = dayLabel(row.played_at);
+    const last = groups[groups.length - 1];
+    if (last && last.label === label) last.rows.push(row);
+    else groups.push({ label, rows: [row] });
+  }
+  return groups;
 }
 
 export default function App() {
@@ -55,6 +74,7 @@ export default function App() {
   const [albums, setAlbums] = useState<Ranked[]>([]);
   const [songs, setSongs] = useState<Ranked[]>([]);
   const [recent, setRecent] = useState<Recent[]>([]);
+  const [playCount, setPlayCount] = useState<number | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -86,8 +106,8 @@ export default function App() {
     if (!session) return;
     const since = new Date(Date.now() - 30 * 86400000).toISOString();
     (async () => {
-      const [a, al, s, r] = await Promise.all([
-        supabase.rpc("top_artists", { since }),
+      const [a, al, s, r, c] = await Promise.all([
+        supabase.rpc("top_artists", { since, lim: 100 }),
         supabase.rpc("top_albums", { since }),
         supabase.rpc("top_songs", { since }),
         supabase
@@ -95,14 +115,20 @@ export default function App() {
           .select("track_name, artist_names, album_image, played_at")
           .eq("counted", true)
           .order("played_at", { ascending: false })
-          .limit(15),
+          .limit(24),
+        supabase
+          .from("plays")
+          .select("id", { count: "exact", head: true })
+          .eq("counted", true)
+          .gte("played_at", since),
       ]);
-      const err = a.error ?? al.error ?? s.error ?? r.error;
+      const err = a.error ?? al.error ?? s.error ?? r.error ?? c.error;
       if (err) setError(err.message);
       setArtists((a.data as Ranked[] | null) ?? []);
       setAlbums((al.data as Ranked[] | null) ?? []);
       setSongs((s.data as Ranked[] | null) ?? []);
       setRecent((r.data as Recent[] | null) ?? []);
+      setPlayCount(c.count ?? null);
       setLoaded(true);
     })();
   }, [session?.user.id]);
@@ -147,33 +173,31 @@ export default function App() {
     return (
       <main className="shell auth-shell">
         <section className="auth-story">
-          <span className="eyebrow"><i className="live-dot" /> PERSONAL LISTENING INTELLIGENCE</span>
-          <h1>Every sound leaves<br /><em>a signal.</em></h1>
-          <p className="lede">Afterglow turns your listening history into a private, living portrait—artists, eras, obsessions and every late-night replay.</p>
-          <div className="auth-preview" aria-hidden="true">
-            <div className="preview-orbit"><span /><span /><span /></div>
-            <div className="preview-card"><small>THIS MONTH</small><strong>1,284</strong><span>plays decoded</span></div>
-            <div className="preview-wave">{Array.from({ length: 22 }, (_, i) => <i key={i} />)}</div>
-          </div>
+          <p className="kicker">Afterglow Tracker</p>
+          <h1>Your listening,<br />kept.</h1>
+          <p className="lede">Every song Afterglow plays is saved to a private archive, so you can see who you have had on repeat this month, this year, or ever.</p>
+          <ul className="auth-points">
+            <li><b>Live from Afterglow</b><span>Plays are recorded as you listen. No setup beyond signing in.</span></li>
+            <li><b>Bring your history</b><span>Import from Last.fm or your Spotify data download.</span></li>
+            <li><b>Yours to keep</b><span>Export everything as a file, or delete it, whenever you like.</span></li>
+          </ul>
         </section>
-        <section className="auth-panel">
-          <div className="auth-panel-head"><span>SECURE ACCESS</span><b>TRACKER // 01</b></div>
-          <h2>{authMode === "signin" ? "Welcome back" : "Start your archive"}</h2>
-          <p className="muted">Your history stays yours. Spotify API access remains optional.</p>
+        <section className="auth-panel" aria-label={authMode === "signin" ? "Sign in" : "Create account"}>
           <div className="auth-tabs" role="group" aria-label="Account action">
-            <button className="chip" aria-pressed={authMode === "signin"} onClick={() => setAuthMode("signin")}>Sign in</button>
-            <button className="chip" aria-pressed={authMode === "signup"} onClick={() => setAuthMode("signup")}>Create account</button>
+            <button className="seg" aria-pressed={authMode === "signin"} onClick={() => setAuthMode("signin")}>Sign in</button>
+            <button className="seg" aria-pressed={authMode === "signup"} onClick={() => setAuthMode("signup")}>Create account</button>
           </div>
+          <h2>{authMode === "signin" ? "Welcome back" : "Start your archive"}</h2>
           <form className="auth-form" onSubmit={submitAccount}>
             <label htmlFor="auth-email">Email</label>
             <input id="auth-email" className="field" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
             <label htmlFor="auth-password">Password</label>
-            <input id="auth-password" className="field" type="password" minLength={8} autoComplete={authMode === "signin" ? "current-password" : "new-password"} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="8+ characters" />
-            <button className="btn auth-submit" disabled={authBusy}>{authBusy ? "Working…" : authMode === "signin" ? "Enter Tracker" : "Create archive"}</button>
+            <input id="auth-password" className="field" type="password" minLength={8} autoComplete={authMode === "signin" ? "current-password" : "new-password"} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" />
+            <button className="btn auth-submit" disabled={authBusy}>{authBusy ? "Working…" : authMode === "signin" ? "Sign in" : "Create account"}</button>
           </form>
           <div className="optional-login">
-            <span>SPOTIFY API BETA</span>
-            <button className="btn ghost" onClick={spotifyLogin}>Continue with Spotify <b>↗</b></button>
+            <span>Optional: also record plays from your phone and other devices.</span>
+            <button className="btn ghost" onClick={spotifyLogin}>Continue with Spotify</button>
           </div>
           {authNotice && <p className="note" role="status">{authNotice}</p>}
           {error && <p className="error" role="alert">{error}</p>}
@@ -185,69 +209,65 @@ export default function App() {
   const meta = session.user.user_metadata ?? {};
   const avatar = meta.avatar_url ?? meta.picture;
   const empty = loaded && recent.length === 0 && artists.length === 0;
-  const displayName = String(meta.name ?? meta.full_name ?? session.user.email ?? "Listener").split(" ")[0];
-  const totalPlays = songs.reduce((sum, song) => sum + Number(song.n || 0), 0);
-  const topTrack = songs[0];
+  const displayName = String(meta.name ?? meta.full_name ?? session.user.email ?? "Listener").split(/[ @]/)[0];
   const topArtist = artists[0];
+  const topTrack = songs[0];
+  const artistCount = artists.length >= 100 ? "100+" : artists.length.toLocaleString();
 
   return (
     <main className="shell dashboard-shell">
-      <header
-        className="dashboard-hero"
-        style={topTrack?.image ? { "--hero-art": `url(${topTrack.image})` } as CSSProperties : undefined}
-      >
-        <div className="hero-copy">
-          <span className="eyebrow"><i className="live-dot" /> ARCHIVE ONLINE · LAST 30 DAYS</span>
-          <h1>Hey {displayName},<br /><em>here’s your frequency.</em></h1>
-          <p>Your listening patterns are alive, synced, and turning into a story only you could make.</p>
+      <header className="overview">
+        <div className="overview-copy">
+          <p className="kicker">Last 30 days</p>
+          <h1 className="overview-total">
+            <span className="big-number">{loaded && playCount !== null ? playCount.toLocaleString() : "—"}</span>
+            <span className="big-unit">plays</span>
+          </h1>
+          <p className="overview-sub">
+            {loaded ? <>{artistCount} artists{topTrack ? <> · your most played song was <b>{topTrack.name}</b></> : null}</> : "Loading your archive…"}
+          </p>
           <div className="who">
-            {avatar ? <img src={avatar} alt="" className="avatar" /> : <span className="avatar avatar-fallback">{displayName.slice(0, 1).toUpperCase()}</span>}
-            <div><strong>{meta.name ?? meta.full_name ?? session.user.email}</strong><span>PRIVATE LISTENING ARCHIVE</span></div>
-            <button className="text-button" onClick={() => supabase.auth.signOut()}>Log out ↗</button>
+            {avatar ? <img src={avatar} alt="" className="avatar" /> : <span className="avatar avatar-fallback" aria-hidden="true">{displayName.slice(0, 1).toUpperCase()}</span>}
+            <span className="who-name">{displayName}</span>
+            <button className="text-button" onClick={() => supabase.auth.signOut()}>Sign out</button>
           </div>
         </div>
-        <div className="hero-signal">
-          <div className="signal-ring ring-a" /><div className="signal-ring ring-b" /><div className="signal-ring ring-c" />
-          <div className="signal-core">{topTrack?.image ? <img src={topTrack.image} alt="" /> : <span>AG</span>}</div>
-          <div className="signal-caption"><span>DOMINANT SIGNAL</span><strong>{topTrack?.name ?? "Waiting for plays"}</strong><small>{topTrack?.artist ?? "Your next favourite track"}</small></div>
-        </div>
+        <figure className="spotlight" style={topArtist?.image ? { "--spot-art": `url(${JSON.stringify(topArtist.image)})` } as CSSProperties : undefined}>
+          {topArtist?.image ? <img src={topArtist.image} alt="" /> : <span className="spotlight-empty" aria-hidden="true" />}
+          <figcaption>
+            <span>Most played artist</span>
+            <strong>{topArtist?.name ?? "Nobody yet"}</strong>
+            <small>{topArtist ? `${Number(topArtist.n).toLocaleString()} plays` : "Play a few songs to fill this in"}</small>
+          </figcaption>
+        </figure>
       </header>
 
       {empty && (
-        <p className="note">No plays saved yet. The collector runs about every 20 minutes, so check back soon.</p>
+        <p className="note">No plays saved yet. Play something in Afterglow and it will appear here within a minute.</p>
       )}
 
-      <section className="metric-grid" aria-label="Listening summary">
-        <article className="metric-card primary"><span>PLAYS CAPTURED</span><strong>{loaded ? totalPlays.toLocaleString() : "—"}</strong><small>across your archive</small><i /></article>
-        <article className="metric-card"><span>UNIQUE ARTISTS</span><strong>{loaded ? artists.length.toLocaleString() : "—"}</strong><small>in your orbit</small><i /></article>
-        <article className="metric-card"><span>TOP FREQUENCY</span><strong className="metric-name">{topArtist?.name ?? "—"}</strong><small>{topArtist ? `${Number(topArtist.n).toLocaleString()} plays` : "waiting for signal"}</small><i /></article>
-        <article className="metric-card status"><span>TRACKER STATUS</span><strong><b className="live-dot" /> LIVE</strong><small>listening in real time</small><i /></article>
-      </section>
-
-      <div className="dashboard-grid">
-        <RankList label="IDENTITY MAP" title="Artists in your orbit" items={artists} tone="tone-violet" />
-        <RankList label="ROTATION INDEX" title="Albums on repeat" items={albums} tone="tone-cyan" />
-        <RankList label="REPLAY SIGNAL" title="Songs you came back to" items={songs} tone="tone-coral" />
+      <div className="charts">
+        <ChartColumn title="Artists" items={artists} emptyHint="Your top artists will appear here." />
+        <ChartColumn title="Albums" items={albums} emptyHint="Your top albums will appear here." />
+        <ChartColumn title="Songs" items={songs} emptyHint="Your top songs will appear here." />
       </div>
 
-      <section className="card activity-card">
-        <header className="section-head">
-          <div><span className="eyebrow">LIVE LOG</span><h3>Recent transmissions</h3></div>
-          <span className="section-count"><i className="live-dot" /> UPDATING</span>
-        </header>
-        <ol className="list activity-list">
-          {recent.map((r, index) => (
-            <li key={r.played_at + r.track_name}>
-              <span className="activity-index">{String(index + 1).padStart(2, "0")}</span>
-              <div className="cover-wrap"><img src={r.album_image ?? undefined} alt="" className="cover" /><i /></div>
-              <div className="meta">
-                <strong>{r.track_name}</strong>
-                <span>{r.artist_names.join(", ")}</span>
-              </div>
-              <time><span>{timeAgo(r.played_at)}</span><small>{new Date(r.played_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small></time>
-            </li>
-          ))}
-        </ol>
+      <section className="recent" aria-label="Recently played">
+        <div className="recent-head"><h2>Recently played</h2><a href="#stats" className="text-link">See full history</a></div>
+        {recent.length === 0 ? <p className="chart-empty">Nothing played yet.</p> : groupByDay(recent).map((group) => (
+          <div className="recent-day" key={group.label}>
+            <h3>{group.label}</h3>
+            <ol className="recent-list">
+              {group.rows.map((r) => (
+                <li key={r.played_at + r.track_name}>
+                  {r.album_image ? <img src={r.album_image} alt="" className="recent-art" loading="lazy" /> : <span className="recent-art" aria-hidden="true" />}
+                  <div className="recent-meta"><strong>{r.track_name}</strong><span>{r.artist_names.join(", ")}</span></div>
+                  <time dateTime={r.played_at} title={new Date(r.played_at).toLocaleString()}>{dayLabel(r.played_at) === "Today" ? timeAgo(r.played_at) : new Date(r.played_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
       </section>
       {error && <p className="error" role="alert">{error}</p>}
     </main>

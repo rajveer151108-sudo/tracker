@@ -211,6 +211,14 @@ function registerIpc() {
     else glow.refresh();
   });
 
+  ipcMain.handle("settings-reset", () => {
+    const { before, settings } = settingsStore.reset();
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("settings", settings);
+    if (settings.glowDisplays !== before.glowDisplays) glow.createOverlays();
+    else glow.refresh();
+    return settings;
+  });
+
   ipcMain.on("glow-update", (_event, patch) => glow.update(patch));
   ipcMain.on("glow-preview", (_event, patch) => glow.preview(patch));
   ipcMain.on("beat", (_event, value) => {

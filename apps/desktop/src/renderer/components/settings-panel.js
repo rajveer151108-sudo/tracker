@@ -63,6 +63,9 @@
     { key: "lyricsSize", label: "Lyric box", type: "range", min: 18, max: 160, step: 2, unit: "px",
       hint: "Sets the invisible lyric box. Short words grow to fill it; long words shrink automatically so they never spill out." },
     { key: "lyricsBlur", label: "Blur lines that aren't playing", type: "toggle" },
+    { key: "lyricsScrim", label: "Readability shade", type: "choice",
+      hint: "Darkens the area behind the lyrics so they stay readable on bright artwork, album tours and Canvas videos.",
+      options: [["off", "Off"], ["soft", "Soft"], ["strong", "Strong"]] },
 
     { type: "heading", label: "Scenes & automation" },
     { key: "songPresetsEnabled", label: "Saved looks for each song", type: "toggle", status: true,
@@ -75,6 +78,9 @@
       button: "Forget", action: () => forgetCurrentSongPreset() },
     { key: "cinematicTransitions", label: "Cinematic track transitions", type: "toggle",
       hint: "Choreographs artwork, colour and typography when the actual song changes. Seeking and pausing do not trigger it." },
+    { key: "trackTransitionStyle", label: "Track transition style", type: "choice",
+      hint: "Light bloom crossfades the old cover into the new one and keeps the lyrics in view. Title card is the original full-screen card.",
+      options: [["bloom", "Light bloom"], ["card", "Title card"]] },
     { key: "directorMode", label: "Director Mode", type: "toggle", status: true,
       hint: "Scores vocals, loudness, bass, instruments, drum pattern, harmonic colour, beat confidence, timbre, WPM, flow, emotion and upcoming lyrics. Normal scenes land between lines; verified production pivots can cut on the next word, and a cadence timer keeps the look evolving. A manual change locks only that control." },
     { key: "directorLyricsLayouts", label: "Director lyric styles", type: "multi",
@@ -117,15 +123,9 @@
     { key: "glowScope", label: "Glow shows", type: "choice", options: [["everywhere", "Everywhere"], ["tracker", "Only with Afterglow open"]] },
     { key: "glowDisplays", label: "Screens", type: "choice", options: [["all", "All screens"], ["main", "Main screen"]] },
 
-    { type: "heading", label: "Window" },
-    { type: "button", label: "Fullscreen lyrics", hint: "Same as pressing F. Press Esc to leave.", button: "Enter / exit",
-      action: () => window.tracker.toggleFullscreen() },
-
-    { type: "heading", label: "Genre feel" },
+    { type: "heading", label: "Music motion" },
     { key: "genreFeel", label: "Match the feel to the genre", type: "toggle",
       hint: "Rap: fast and punchy. R&B: slow and dreamy, with lines lighting up whole. Pop, rock and electronic get their own speeds." },
-
-    { type: "heading", label: "Music motion" },
     { key: "beat", label: "Listen and react to the song", type: "toggle", status: true,
       hint: "Analyses the audio your Mac is playing. macOS may ask for permission the first time." },
     { key: "lyricsDance", label: "Lyrics dance", type: "toggle",
@@ -139,25 +139,93 @@
     { key: "motionStrength", label: "Dance strength", type: "range", min: 0, max: 200, step: 10, unit: "%" },
     { key: "beatStrength", label: "Beat punch", type: "range", min: 0, max: 200, step: 10, unit: "%" },
 
-    { type: "heading", label: "Performance" },
+    { type: "heading", label: "Window & performance" },
     { key: "performanceMode", label: "Visual refresh", type: "choice",
       hint: "Balanced saves substantial CPU while CSS keeps motion smooth. Battery saver is best for long listening sessions.",
       options: [["battery", "Battery saver"], ["balanced", "Balanced"], ["smooth", "Maximum smoothness"]] },
+    { type: "button", label: "Fullscreen lyrics", hint: "Same as pressing F. Press Esc to leave.", button: "Enter / exit",
+      action: () => window.tracker.toggleFullscreen() },
+
+    { type: "heading", label: "Reset" },
+    { type: "button", label: "Restore all defaults",
+      hint: "Puts every setting back to how Afterglow first shipped. Your saved song looks, Vault and custom background picture are kept.",
+      button: "Restore defaults", danger: true, action: () => restoreAllDefaults() },
   ];
   let settings = {};
   const controlsByKey = {};
 
+  async function restoreAllDefaults() {
+    if (!confirm("Restore every setting to its default?\n\nSaved song looks, your Vault and your custom background picture are kept.")) return;
+    const restored = await window.tracker.resetSettings?.().catch(() => null);
+    if (typeof resetDirectorMode === "function") resetDirectorMode();
+    showToast(restored ? "SETTINGS RESTORED TO DEFAULTS" : "COULDN'T RESTORE SETTINGS");
+  }
+
+  // Settings are grouped into sections with a sidebar and a search box, so a
+  // long list stays easy to scan. Each heading in SETTINGS_UI starts a section.
+  function settingsSectionId(label) {
+    return "settings-" + String(label).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  }
+  function filterSettings(query) {
+    const needle = String(query || "").trim().toLowerCase();
+    let visibleRows = 0;
+    document.querySelectorAll("#settingsRows .settingsSection").forEach((section) => {
+      let sectionHits = 0;
+      section.querySelectorAll(".row").forEach((row) => {
+        const hit = !needle || row.dataset.search.includes(needle);
+        row.hidden = !hit;
+        if (hit) sectionHits++;
+      });
+      section.hidden = sectionHits === 0;
+      visibleRows += sectionHits;
+      const link = document.querySelector(`#settingsNav [data-target="${section.id}"]`);
+      if (link) link.classList.toggle("dim", sectionHits === 0);
+    });
+    const empty = $("settingsEmpty");
+    if (empty) empty.hidden = visibleRows > 0;
+  }
+  function markActiveSettingsSection() {
+    const scroller = $("settingsRows");
+    if (!scroller) return;
+    const top = scroller.getBoundingClientRect().top + 24;
+    let active = null;
+    scroller.querySelectorAll(".settingsSection:not([hidden])").forEach((section) => {
+      if (section.getBoundingClientRect().top <= top) active = section.id;
+    });
+    active ||= scroller.querySelector(".settingsSection:not([hidden])")?.id;
+    document.querySelectorAll("#settingsNav button").forEach((button) => button.classList.toggle("active", button.dataset.target === active));
+  }
+
   function buildSettingsPanel() {
     const rows = $("settingsRows");
+    const nav = $("settingsNav");
     rows.innerHTML = "";
+    if (nav) nav.innerHTML = "";
+    let section = null;
     for (const def of SETTINGS_UI) {
       if (def.type === "heading") {
-        const h = document.createElement("div"); h.className = "heading"; h.textContent = def.label;
-        rows.appendChild(h);
+        section = document.createElement("section");
+        section.className = "settingsSection";
+        section.id = settingsSectionId(def.label);
+        const h = document.createElement("h3"); h.className = "heading"; h.textContent = def.label;
+        section.appendChild(h);
+        rows.appendChild(section);
+        if (nav) {
+          const link = document.createElement("button");
+          link.type = "button";
+          link.dataset.target = section.id;
+          link.textContent = def.label;
+          link.addEventListener("click", () => {
+            const target = $(link.dataset.target);
+            if (target) rows.scrollTo({ top: target.offsetTop - rows.offsetTop - 4, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+          });
+          nav.appendChild(link);
+        }
         continue;
       }
       const row = document.createElement("div");
       row.className = "row";
+      row.dataset.search = [section?.querySelector("h3")?.textContent, def.label, def.hint, def.button, ...(def.options || []).map((option) => option[1])].filter(Boolean).join(" ").toLowerCase();
       if (def.key) row.dataset.setting = def.key;
       const left = document.createElement("div");
       const lbl = document.createElement("div"); lbl.className = "lbl"; lbl.textContent = def.label;
@@ -226,7 +294,7 @@
         row.appendChild(input);
         controlsByKey[def.key] = (v) => { if (input.value !== v) input.value = v; };
       } else if (def.type === "button") {
-        const b = document.createElement("button"); b.className = "btn"; b.textContent = def.button;
+        const b = document.createElement("button"); b.className = def.danger ? "btn danger" : "btn"; b.textContent = def.button;
         b.addEventListener("click", def.action);
         row.appendChild(b);
       } else if (def.type === "range") {
@@ -243,8 +311,24 @@
         row.appendChild(box);
         controlsByKey[def.key] = (v) => { input.value = v; val.textContent = v + (def.unit || ""); };
       }
-      rows.appendChild(row);
+      (section || rows).appendChild(row);
     }
+    const empty = document.createElement("p");
+    empty.id = "settingsEmpty";
+    empty.className = "settingsEmpty";
+    empty.hidden = true;
+    empty.textContent = "No settings match that search. Try a shorter word, like “glow” or “font”.";
+    rows.appendChild(empty);
+    rows.addEventListener("scroll", markActiveSettingsSection, { passive: true });
+    const search = $("settingsSearch");
+    if (search && !search.dataset.bound) {
+      search.dataset.bound = "1";
+      search.addEventListener("input", () => { filterSettings(search.value); markActiveSettingsSection(); });
+      search.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && search.value) { event.stopPropagation(); search.value = ""; filterSettings(""); }
+      });
+    }
+    requestAnimationFrame(markActiveSettingsSection);
   }
 
   let lyricsWereOn = true;
@@ -256,6 +340,8 @@
     for (const def of SETTINGS_UI) if (def.key && controlsByKey[def.key]) controlsByKey[def.key](settings[def.key]);
 
     document.body.classList.toggle("noblur", !settings.lyricsBlur);
+    document.body.dataset.scrim = settings.lyricsScrim || "soft";
+    document.body.dataset.trackTransition = settings.trackTransitionStyle || "bloom";
     document.body.classList.toggle("center", settings.lyricsAlign === "center");
     document.body.dataset.font = settings.lyricsFont;
     document.body.dataset.motion = settings.lyricsMotion || "slide";
@@ -340,7 +426,7 @@
     if (!settings.beat && !beatOn) setBeatStatus("");
   }
 
-  const openSettings = () => { closeAccountPanel(); $("settings").classList.add("open"); };
+  const openSettings = () => { closeAccountPanel(); $("settings").classList.add("open"); requestAnimationFrame(markActiveSettingsSection); };
   const closeSettings = () => $("settings").classList.remove("open");
   $("gear").addEventListener("click", () => $("settings").classList.contains("open") ? closeSettings() : openSettings());
   $("closeSettings").addEventListener("click", closeSettings);

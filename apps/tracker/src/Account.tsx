@@ -162,7 +162,7 @@ export default function Account() {
   }
 
   if (loggedIn === null) return <main className="shell"><p className="muted">Loading…</p></main>;
-  if (!loggedIn) return <main className="shell"><h2>Account</h2><p className="muted">Log in from Dashboard to manage your account.</p>{message && <p className="note">{message}</p>}</main>;
+  if (!loggedIn) return <main className="shell"><h2>Account</h2><p className="muted">Sign in on Overview to manage your account.</p>{message && <p className="note">{message}</p>}</main>;
 
   return (
     <main className="shell">

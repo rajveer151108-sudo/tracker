@@ -203,7 +203,7 @@ export default function OwnFiles() {
     return (
       <main className="shell">
         <h2>My files</h2>
-        <p className="muted">Log in on the Dashboard first, then come back here.</p>
+        <p className="muted">Sign in on Overview first, then come back here.</p>
       </main>
     );
   }

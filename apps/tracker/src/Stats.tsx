@@ -115,7 +115,7 @@ export default function Stats() {
     return (
       <main className="shell">
         <h2>Stats</h2>
-        <p className="muted">Log in on the Dashboard first, then come back here.</p>
+        <p className="muted">Sign in on Overview first, then come back here.</p>
       </main>
     );
   }
@@ -127,17 +127,17 @@ export default function Stats() {
   return (
     <main className="shell insights-shell">
       <header className="page-hero compact">
-        <div><span className="eyebrow"><i className="live-dot" /> DEEP LISTENING ANALYSIS</span><h1>Your patterns,<br /><em>made visible.</em></h1></div>
-        <div className="insight-readout"><span>ACTIVE VIEW</span><strong>{activeTab}</strong><small>{activeRange}</small></div>
+        <div><p className="kicker">Insights</p><h1>Everything you have played</h1></div>
+        <div className="insight-readout"><span>Showing</span><strong>{activeTab}</strong><small>{activeRange}</small></div>
       </header>
 
       <section className="control-deck">
-        <div><span className="control-label">TIME WINDOW</span><div className="chips" role="group" aria-label="Time range">
+        <div><span className="control-label">Period</span><div className="chips" role="group" aria-label="Time range">
           {RANGES.map((r) => (
             <button key={r.id} className="chip" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>{r.label}</button>
           ))}
         </div></div>
-        <div><span className="control-label">SIGNAL TYPE</span><div className="chips" role="group" aria-label="Stat type">
+        <div><span className="control-label">Show</span><div className="chips" role="group" aria-label="Stat type">
           {TABS.map((t) => (
             <button key={t.id} className="chip" aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
           ))}
@@ -145,17 +145,17 @@ export default function Stats() {
       </section>
 
       <section className="stats-readout">
-        <div><span>TOTAL PLAYS</span><strong>{total === null ? "—" : total.toLocaleString()}</strong></div>
-        <div><span>DISPLAYING</span><strong>{tab === "order" ? recent.length : ranked.length}</strong></div>
-        <div><span>PERIOD</span><strong>{activeRange.replace("Last ", "")}</strong></div>
+        <div><span>Plays</span><strong>{total === null ? "—" : total.toLocaleString()}</strong></div>
+        <div><span>In this list</span><strong>{tab === "order" ? recent.length : ranked.length}</strong></div>
+        <div><span>Period</span><strong>{activeRange.replace("Last ", "")}</strong></div>
       </section>
 
-      {loading && <div className="loading-signal"><i /><span>DECODING YOUR LISTENING SIGNAL…</span></div>}
+      {loading && <div className="loading-signal"><i /><span>Loading…</span></div>}
       {error && <p className="error" role="alert">{error}</p>}
 
       {!loading && tab !== "order" && (
         ranked.length === 0 ? (
-          <div className="empty-state large"><span>NO SIGNAL IN RANGE</span><p>Try a wider time window or keep listening.</p></div>
+          <div className="empty-state large"><span>Nothing in this period</span><p>Try a longer period, or play something in Afterglow.</p></div>
         ) : (
           <ol className="list insight-list">
             {ranked.map((r, i) => (
@@ -176,10 +176,10 @@ export default function Stats() {
 
       {!loading && tab === "order" && (
         recent.length === 0 ? (
-          <div className="empty-state large"><span>NO TRANSMISSIONS</span><p>Nothing was captured in this range.</p></div>
+          <div className="empty-state large"><span>Nothing in this period</span><p>No plays were recorded in this period.</p></div>
         ) : (
           <>
-            <div className="order-heading"><span className="eyebrow">STREAMING ORDER</span><p>Latest 100 plays in this range, newest first.</p></div>
+            <div className="order-heading"><p>The latest 100 plays in this period, newest first.</p></div>
             <ol className="list order-list">
               {recent.map((r, i) => (
                 <li key={`${r.played_at}|${r.track_name}|${i}`}>

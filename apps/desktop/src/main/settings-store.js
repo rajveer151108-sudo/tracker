@@ -27,8 +27,10 @@ const DEFAULTS = {
   lyricsFont: "sans",
   lyricsSize: 30,
   lyricsBlur: true,
+  lyricsScrim: "soft",
   songPresetsEnabled: true,
   cinematicTransitions: true,
+  trackTransitionStyle: "bloom",
   directorMode: false,
   directorLyricsLayouts: [...LYRIC_LAYOUTS],
   directorGlowStyles: [...GLOW_STYLES],
@@ -77,6 +79,8 @@ const ENUMS = {
   lyricsMotion: ["punch", "slide", "glide", "cube"],
   lyricsAlign: ["center", "left"],
   lyricsFont: ["sans", "serif", "round"],
+  lyricsScrim: ["off", "soft", "strong"],
+  trackTransitionStyle: ["bloom", "card"],
   backdropStyle: ["blur", "album", "canvas", "custom", "black"],
   backdropTourFocus: ["smart", "center", "corners"],
   glowStyle: GLOW_STYLES,
@@ -162,7 +166,17 @@ function createSettingsStore(app) {
     return { before, settings };
   }
 
-  return { get: () => settings, load, update };
+  // Restore every setting to its default. The custom lyrics background picture
+  // path is kept so a reset never silently throws away the user's import.
+  function reset() {
+    const before = { ...settings };
+    settings = { ...DEFAULTS, directorLyricsLayouts: [...DEFAULTS.directorLyricsLayouts], directorGlowStyles: [...DEFAULTS.directorGlowStyles] };
+    if (before.lyricsCustomBackground) settings.lyricsCustomBackground = before.lyricsCustomBackground;
+    save();
+    return { before, settings };
+  }
+
+  return { get: () => settings, load, update, reset };
 }
 
 module.exports = { createSettingsStore };

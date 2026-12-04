@@ -98,7 +98,13 @@
       else if (document.body.classList.contains("immersive")) window.tracker.toggleFullscreen();
       return;
     }
-    if (e.key === "/" && document.body.dataset.view === "home") {
+    if (e.key === "/" && $("settings").classList.contains("open")) {
+      if (e.target?.id === "settingsSearch") return;
+      e.preventDefault();
+      $("settingsSearch")?.focus();
+      return;
+    }
+    if (e.key === "/" && document.body.dataset.view === "home" && !["INPUT", "TEXTAREA"].includes(e.target?.tagName)) {
       e.preventDefault();
       const search = $("homeLibrarySearch");
       search?.focus();

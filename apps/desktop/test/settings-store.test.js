@@ -229,3 +229,34 @@ test("non-numbers never reach numeric settings, and saves leave a complete file"
     fs.rmSync(userData, { recursive: true, force: true });
   }
 });
+
+test("restoring defaults resets every setting but keeps the imported background picture", () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-settings-"));
+  try {
+    const store = createSettingsStore({ getPath: () => userData });
+    store.load();
+    store.update({ lyricsSize: 90, lyricsScrim: "strong", trackTransitionStyle: "card", lyricsCustomBackground: "file:///me.png" });
+    assert.equal(store.get().lyricsScrim, "strong");
+    const { settings } = store.reset();
+    assert.equal(settings.lyricsSize, 30);
+    assert.equal(settings.lyricsScrim, "soft");
+    assert.equal(settings.trackTransitionStyle, "bloom");
+    assert.equal(settings.lyricsCustomBackground, "file:///me.png");
+    assert.equal(JSON.parse(fs.readFileSync(path.join(userData, "settings.json"), "utf8")).lyricsSize, 30);
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});
+
+test("new readability and transition settings only accept known values", () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-settings-"));
+  try {
+    const store = createSettingsStore({ getPath: () => userData });
+    store.load();
+    store.update({ lyricsScrim: "nope", trackTransitionStyle: "spin" });
+    assert.equal(store.get().lyricsScrim, "soft");
+    assert.equal(store.get().trackTransitionStyle, "bloom");
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});

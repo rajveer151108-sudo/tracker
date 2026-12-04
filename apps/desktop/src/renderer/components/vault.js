@@ -159,6 +159,11 @@ function renderVaultDeck() {
     audio = $("vaultAudio"),
     isSelectedPlaying = !!track && track.id === vaultState.playingId && !audio.paused;
   deck.classList.toggle("playing", isSelectedPlaying);
+  deck.classList.toggle("empty", !track);
+  for (const id of ["vaultPlay", "vaultPrevious", "vaultNext"]) {
+    const button = $(id);
+    if (button) button.disabled = !track && !vaultState.library?.tracks?.length;
+  }
   $("vaultDeckStatus").textContent = isSelectedPlaying
     ? "PLAYING LOCAL AUDIO"
     : track

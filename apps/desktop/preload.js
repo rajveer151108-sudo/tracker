@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld("tracker", {
   setVolume: (volume) => ipcRenderer.invoke("volume-set", volume),
   getSettings: () => ipcRenderer.invoke("settings-get"),
   setSettings: (patch) => ipcRenderer.send("settings-set", patch),
+  resetSettings: () => ipcRenderer.invoke("settings-reset"),
   onSettings: (cb) => ipcRenderer.on("settings", (_e, s) => cb(s)),
   songPresetGet: (key) => ipcRenderer.invoke("song-preset-get", key),
   songPresetSave: (payload) => ipcRenderer.invoke("song-preset-set", payload),

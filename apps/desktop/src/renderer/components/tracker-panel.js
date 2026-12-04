@@ -32,8 +32,8 @@ function updateTrackerNowPlaying(np) {
   if (trackerLiveNow?.artwork) {
     if (cover.getAttribute("src") !== trackerLiveNow.artwork) cover.src = trackerLiveNow.artwork;
   } else cover.removeAttribute("src");
-  $("trackerLiveState").textContent = !trackerLiveNow ? "LIVE PLAYBACK // WAITING"
-    : trackerLiveNow.state === "playing" ? "LIVE PLAYBACK // RECORDING NOW" : "LIVE PLAYBACK // PAUSED";
+  $("trackerLiveState").textContent = !trackerLiveNow ? "Waiting for a song"
+    : trackerLiveNow.state === "playing" ? "Recording now" : "Paused";
   $("trackerLiveTitle").textContent = trackerLiveNow?.title || "Start a song to wake the archive";
   $("trackerLiveArtist").textContent = trackerLiveNow
     ? `${trackerLiveNow.artist || "Unknown artist"}${trackerLiveNow.album ? ` · ${trackerLiveNow.album}` : ""}`
@@ -48,7 +48,7 @@ function freshTrackerUrl(rawUrl) {
   return url.toString();
 }
 
-function setTrackerLoading(title, detail = "Loading your private archive…") {
+function setTrackerLoading(title, detail = "Opening your listening archive…") {
   const host = $("trackerLoading");
   const meter = document.createElement("span");meter.className = "trackerLoader";
   for(let index=0;index<4;index++)meter.appendChild(document.createElement("i"));
@@ -71,7 +71,7 @@ function openTracker() {
   if (!trackerLoaded) {
     const trackerUrl = view.dataset.src;
     if (!trackerUrl) {
-      setTrackerLoading("TRACKER LINK MISSING", "This build does not include a dashboard address.");
+      setTrackerLoading("Tracker address missing", "This build doesn't include the Tracker website address.");
       $("trackerLoading").classList.add("show");
       return;
     }
@@ -90,11 +90,11 @@ function closeTracker() {
 }
 
 const trackerView = $("trackerView");
-trackerView.addEventListener("did-start-loading", () => {setTrackerLoading("CALIBRATING LISTENING SIGNAL");$("trackerLoading").classList.add("show");});
+trackerView.addEventListener("did-start-loading", () => {setTrackerLoading("Loading Tracker");$("trackerLoading").classList.add("show");});
 trackerView.addEventListener("did-stop-loading", () => $("trackerLoading").classList.remove("show"));
 trackerView.addEventListener("did-fail-load", (event) => {
   if (event.errorCode === -3) return;
-  setTrackerLoading("SIGNAL LOST", "Check your internet connection, then press Reload.");
+  setTrackerLoading("Tracker couldn't load", "Check your internet connection, then press Reload.");
   $("trackerLoading").classList.add("show");
 });
 trackerView.addEventListener("ipc-message", async (event) => {
@@ -120,7 +120,7 @@ window.tracker.trackerSyncStatus();
 $("trackerBtn").addEventListener("click", openTracker);
 $("closeTracker").addEventListener("click", closeTracker);
 $("reloadTracker").addEventListener("click", () => {
-  setTrackerLoading("RECALIBRATING LISTENING SIGNAL");
+  setTrackerLoading("Reloading Tracker");
   if (typeof trackerView.reloadIgnoringCache === "function") trackerView.reloadIgnoringCache();
   else trackerView.setAttribute("src", freshTrackerUrl(trackerView.dataset.src));
 });

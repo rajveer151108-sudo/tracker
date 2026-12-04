@@ -86,18 +86,17 @@ function TrackerBackgroundControl({ image, opacity, onImage, onOpacity }: {
   return (
     <div className="background-control">
       <button className="background-trigger" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)} title="Customize tracker background">
-        <i aria-hidden="true" /> <span>Backdrop</span>
+        <i aria-hidden="true" /> <span>Background</span>
       </button>
       {open && <div className="background-popover">
-        <div className="background-popover-head"><span>PERSONAL DISPLAY</span><button type="button" onClick={() => setOpen(false)}>×</button></div>
-        <h3>Make it yours</h3>
-        <p>Choose an image stored only on this device, then balance it behind your listening data.</p>
+        <div className="background-popover-head"><h3>Background picture</h3><button type="button" aria-label="Close" onClick={() => setOpen(false)}>×</button></div>
+        <p>Pick an image to sit behind your stats. It stays on this device only.</p>
         <label className="background-file"><input type="file" accept="image/*" onChange={choose} /><span>{image ? "Change image" : "Choose image"}</span></label>
         <label className="background-opacity">
-          <span><b>IMAGE PRESENCE</b><strong>{Math.round(opacity * 100)}%</strong></span>
+          <span><b>Strength</b><strong>{Math.round(opacity * 100)}%</strong></span>
           <input type="range" min="0" max="100" value={Math.round(opacity * 100)} onChange={(event) => onOpacity(Number(event.target.value) / 100)} />
         </label>
-        <div className="background-popover-foot"><small role="status">{note || (image ? "Custom background active" : "Default atmosphere active")}</small>{image && <button type="button" onClick={() => { onImage(""); setNote("Default background restored"); }}>Reset</button>}</div>
+        <div className="background-popover-foot"><small role="status">{note || (image ? "Using your picture" : "No picture chosen")}</small>{image && <button type="button" onClick={() => { onImage(""); setNote("Default background restored"); }}>Reset</button>}</div>
       </div>}
     </div>
   );
@@ -197,6 +196,9 @@ function Root() {
   });
   const embeddedInAfterglow = !!window.afterglowDesktop;
   useEffect(() => {
+    document.documentElement.classList.toggle("embedded", embeddedInAfterglow);
+  }, [embeddedInAfterglow]);
+  useEffect(() => {
     const onChange = () => setHash(window.location.hash);
     window.addEventListener("hashchange", onChange);
     return () => window.removeEventListener("hashchange", onChange);
@@ -223,17 +225,17 @@ function Root() {
     <>
       <div className="tracker-user-background" aria-hidden="true" style={{ backgroundImage: trackerBackground ? `url(${JSON.stringify(trackerBackground)})` : undefined, opacity: trackerBackgroundOpacity }} />
       <nav className="nav" aria-label="Main">
-        <a className="tracker-brand" href="#" aria-label="Afterglow Tracker dashboard">
-          <span className="brand-mark"><i /><i /><i /><i /></span>
-          <span><b>AFTERGLOW</b><small>TRACKER</small></span>
+        <a className="tracker-brand" href="#" aria-label="Tracker overview">
+          <span className="brand-mark" aria-hidden="true" />
+          <b>Tracker</b>
         </a>
         <div className="nav-links">
-          <a href="#" aria-current={route === "home" ? "page" : undefined}><i>⌂</i><span>Dashboard</span></a>
-          <a href="#stats" aria-current={route === "stats" ? "page" : undefined}><i>⌁</i><span>Insights</span></a>
-          {!embeddedInAfterglow && <a href="#host" aria-current={route === "host" ? "page" : undefined}><i>◉</i><span>Host</span></a>}
-          {!embeddedInAfterglow && <a href="#files" aria-current={route === "files" ? "page" : undefined}><i>◇</i><span>Files</span></a>}
-          <a href="#import" aria-current={["imports", "lastfm", "spotify-import"].includes(route) ? "page" : undefined}><i>↓</i><span>Import</span></a>
-          <a href="#account" aria-current={route === "account" ? "page" : undefined}><i>◌</i><span>Account</span></a>
+          <a href="#" aria-current={route === "home" ? "page" : undefined}>Overview</a>
+          <a href="#stats" aria-current={route === "stats" ? "page" : undefined}>Insights</a>
+          {!embeddedInAfterglow && <a href="#host" aria-current={route === "host" ? "page" : undefined}>Host</a>}
+          {!embeddedInAfterglow && <a href="#files" aria-current={route === "files" ? "page" : undefined}>Files</a>}
+          <a href="#import" aria-current={["imports", "lastfm", "spotify-import"].includes(route) ? "page" : undefined}>Import</a>
+          <a href="#account" aria-current={route === "account" ? "page" : undefined}>Account</a>
         </div>
         <TrackerBackgroundControl image={trackerBackground} opacity={trackerBackgroundOpacity} onImage={setTrackerBackground} onOpacity={setTrackerBackgroundOpacity} />
         <SyncButton onDone={() => setTick((t) => t + 1)} />
