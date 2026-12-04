@@ -163,6 +163,10 @@ function applyDirectorBeatSwitchEnvironment(state, decision, nowMs) {
     recentSignatures: state.recentSceneSignatures,
     ...directorStyleSelection(),
   });
+  // The layout commit that follows must reuse this exact scene; picking again
+  // would change the glow a second time a moment later.
+  state.queuedScene = { section: "drop", scene };
+  state.envAppliedSection = "drop";
   const environment = Object.fromEntries(Object.entries(scene.visual)
     .filter(([key]) => DIRECTOR_ENVIRONMENT_KEYS.has(key)));
   // A production hit should light up immediately without deleting a scene the
@@ -175,6 +179,45 @@ function applyDirectorBeatSwitchEnvironment(state, decision, nowMs) {
   if (typeof window.toggleDirectorGlowPalette === "function") window.toggleDirectorGlowPalette();
   playDirectorAccent("production");
   applyVisualPatch(environment, "director-impact", scene.name);
+}
+
+// For ordinary musical events (build-up, held note, flow, quiet) the light
+// answers straight away and crossfades, while the lyric layout waits for a word
+// edge, a pause between words or a beat so it never cuts through a word.
+function applyDirectorEventEnvironment(state, section, decision, nowMs) {
+  const scene = state.queuedScene?.section === section ? state.queuedScene.scene
+    : window.VisualScenes.directorSectionScene({
+      section,
+      genre: state.genre || "other",
+      baseVisual: state.activeSteadyVisual || state.directorBase,
+      previousVisual: activeVisualOverlay || {},
+      cue: decision?.priority,
+      sequence: state.sceneSequence,
+      recentSignatures: state.recentSceneSignatures,
+      ...directorStyleSelection(),
+    });
+  state.queuedScene = { section, scene };
+  state.envAppliedSection = section;
+  const environment = Object.fromEntries(Object.entries(scene.visual)
+    .filter(([key]) => DIRECTOR_ENVIRONMENT_KEYS.has(key)));
+  if (nowMs < state.sceneHoldUntil) delete environment.glowStyle;
+  state.directorName = scene.name;
+  state.decision = decision;
+  applyVisualPatch(environment, "director-event", scene.name);
+}
+
+// If the moment passes before the layout could follow, put the light back so
+// the screen is never left in a half-applied look.
+function revertDirectorEventEnvironment(state, nowMs) {
+  const applied = state.envAppliedSection;
+  state.queuedScene = null;
+  state.envAppliedSection = null;
+  if (!applied || applied === "drop") return;
+  const base = state.activeSteadyVisual || state.directorBase || {};
+  const environment = Object.fromEntries(Object.entries(base)
+    .filter(([key]) => DIRECTOR_ENVIRONMENT_KEYS.has(key)));
+  if (Object.keys(environment).length) applyVisualPatch(environment, "director-event", state.activeSteadyName || "", { badge: false });
+  state.directorName = state.activeSteadyName || state.directorName;
 }
 
 function rememberDirectorScene(state, scene, priority, nowMs) {
@@ -443,16 +486,17 @@ function updateVisualTrackContext(np, context = {}) {
 }
 
 function commitDirectorSection(state, section, decision, nowMs) {
-  const scene = window.VisualScenes.directorSectionScene({
-    section,
-    genre: state.genre || "other",
-    baseVisual: state.activeSteadyVisual || state.directorBase,
-    previousVisual: activeVisualOverlay || {},
-    cue: decision?.priority,
-    sequence: state.sceneSequence,
-    recentSignatures: state.recentSceneSignatures,
-    ...directorStyleSelection(),
-  });
+  const scene = state.queuedScene?.section === section ? state.queuedScene.scene
+    : window.VisualScenes.directorSectionScene({
+      section,
+      genre: state.genre || "other",
+      baseVisual: state.activeSteadyVisual || state.directorBase,
+      previousVisual: activeVisualOverlay || {},
+      cue: decision?.priority,
+      sequence: state.sceneSequence,
+      recentSignatures: state.recentSceneSignatures,
+      ...directorStyleSelection(),
+    });
   const nextLayout = scene.visual?.lyricsLayout || settings.lyricsLayout;
   const layoutChanged = nextLayout !== settings.lyricsLayout;
   const priority = decision?.priority || "normal";
@@ -483,6 +527,8 @@ function commitDirectorSection(state, section, decision, nowMs) {
     state.queuedUntil = Math.max(state.queuedUntil || 0, readyAt + 4500);
     return false;
   }
+  state.queuedScene = null;
+  state.envAppliedSection = null;
   state.sceneSequence += 1;
   state.section = section;
   state.sectionChangedAt = nowMs;
@@ -584,6 +630,13 @@ function updateVisualAutomationPerformance(sample = {}, nowMs = performance.now(
   const wordBoundary = state.lastLyricWord !== null
     && `${lineIndex}:${wordIndex}` !== state.lastLyricWord
     && lineIndex >= 0 && wordIndex >= 0;
+  // A pause is a gap between sung words or lines. A beat is a fresh kick that
+  // rises above the pulse seen on the previous sample.
+  const pauseMoment = !!sample.hasLyrics && lineIndex >= 0 && (sample.lineActive === 0 || wordIndex < 0);
+  const impactNow = Number(sample.impact) || 0;
+  const beatEdge = !!sample.audioActive && (Number(sample.beatConfidence) || 0) > .5
+    && impactNow > .42 && impactNow > (state.lastImpactLevel || 0) + .18;
+  state.lastImpactLevel = impactNow;
   state.lastLyricLine = lineIndex;
   state.lastLyricWord = `${lineIndex}:${wordIndex}`;
   state.lastSectionSampleAt = nowMs;
@@ -592,11 +645,15 @@ function updateVisualAutomationPerformance(sample = {}, nowMs = performance.now(
     lineActive: sample.lineActive !== 0,
     lineBoundary,
   });
+  // Beats are safe cut points for the strong cues, and for ordinary events only
+  // while a note is being held (no word edge is coming then).
   const cutAllowedFor = (priority = "normal") => window.VisualScenes.directorCutAllowed({
     hasLyrics: sample.hasLyrics,
     lineActive: sample.lineActive !== 0,
     lineBoundary,
     wordBoundary,
+    pauseMoment,
+    beatMoment: beatEdge && (priority !== "event" || (Number(sample.wordSustain) || 0) > .4),
     priority,
   });
   if (state.pendingPreset && settings?.songPresetsEnabled && safeLineCut) {
@@ -635,14 +692,14 @@ function updateVisualAutomationPerformance(sample = {}, nowMs = performance.now(
     && ((Number(sample.wpm) || 0) >= 185 || (Number(sample.pace) || 0) >= .64)
     && ((Number(sample.density) || 0) >= .5 || (Number(sample.flow) || 0) >= .58);
   state.rapidEvidence = Math.max(0, Math.min(1, state.rapidEvidence
-    + (actualRapid ? evidenceDt / 1.55 : -evidenceDt / .54)));
+    + (actualRapid ? evidenceDt / 1.1 : -evidenceDt / .54)));
   const actualSustain = sample.lineActive !== 0
-    && (Number(sample.wordSustain) || 0) > .58
+    && (Number(sample.wordSustain) || 0) > .5
     && (Number(sample.vocal) || 0) > .48
     && (Number(sample.phrase) || 0) > .52
     && (Number(sample.pace) || 0) < .48;
   state.sustainEvidence = Math.max(0, Math.min(1, state.sustainEvidence
-    + (actualSustain ? evidenceDt / 1.15 : -evidenceDt / .4)));
+    + (actualSustain ? evidenceDt / .7 : -evidenceDt / .4)));
   signal.flowHold = state.rapidEvidence;
   signal.vocalSustain = state.sustainEvidence;
   const structural = Math.max(signal.reentry, signal.switchUp, signal.switchDown, signal.structure);
@@ -690,12 +747,14 @@ function updateVisualAutomationPerformance(sample = {}, nowMs = performance.now(
     updateVisualAutomationStatus();
   }
   if (state.queuedSection && nowMs > state.queuedUntil) {
+    revertDirectorEventEnvironment(state, nowMs);
     state.queuedSection = null;
     state.queuedDecision = null;
   }
   const protectedQueue = ["reentry", "beat-switch", "instrument-lift"].includes(state.queuedDecision?.priority);
   if (state.queuedSection && decision.section !== state.queuedSection && !protectedQueue
     && nowMs - state.queuedSectionSince > 450) {
+    revertDirectorEventEnvironment(state, nowMs);
     state.queuedSection = null;
     state.queuedDecision = null;
   }
@@ -758,7 +817,13 @@ function updateVisualAutomationPerformance(sample = {}, nowMs = performance.now(
   // Ordinary scenes wait at the wings until the line ends. Verified production
   // and instrument-layer cues may use a word boundary; instrumentals remain
   // fully music-led because there are no lyrics to interrupt.
-  if (!cutAllowedFor(decision.priority)) return;
+  if (!cutAllowedFor(decision.priority)) {
+    // Not a safe moment for the lyrics yet: let the light answer now.
+    if (decision.priority === "event" || decision.priority === "structural") {
+      if (state.envAppliedSection !== next && nowMs >= state.sceneHoldUntil) applyDirectorEventEnvironment(state, next, decision, nowMs);
+    }
+    return;
+  }
   commitDirectorSection(state, next, decision, nowMs);
 }
 

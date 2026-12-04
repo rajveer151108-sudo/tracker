@@ -388,8 +388,10 @@
   }
 
   function directorCadenceDelay(sequence = 0, first = false) {
-    const firstPattern = [10500, 12500, 14000];
-    const pattern = [14500, 17500, 15500, 19000, 16500, 13500];
+    // Scene changes are meant to follow the music. This timer is only a rare
+    // refresh for long stretches where nothing musical happens.
+    const firstPattern = [30000, 34000, 38000];
+    const pattern = [40000, 46000, 42000, 50000, 44000, 38000];
     const values = first ? firstPattern : pattern;
     return values[Math.abs(Math.trunc(sequence)) % values.length];
   }
@@ -492,7 +494,8 @@
       priority: section === "drop" && verifiedProductionSwitch ? "beat-switch"
         : arrangementReturn ? "reentry"
         : section === "build" && s.arrangementLift > .34 ? "instrument-lift"
-        : structuralLift > .68 && ["drop", "quiet"].includes(section) ? "structural" : "normal",
+        : structuralLift > .68 && ["drop", "quiet"].includes(section) ? "structural"
+        : ["build", "rapid", "sustain", "quiet"].includes(section) ? "event" : "normal",
     };
   }
 
@@ -501,26 +504,39 @@
   }
 
   function directorSectionTiming(next = "steady", current = "steady") {
-    const stable = { drop: 120, build: 1500, rapid: 2100, sustain: 1900, quiet: 2200, steady: 2200 };
+    // How long the evidence must hold before acting, and how long the previous
+    // look stays before the next one. A held note has to be answered while it is
+    // still being held, so it reacts fastest of the gradual sections.
+    const stable = { drop: 120, build: 1100, rapid: 1500, sustain: 700, quiet: 1700, steady: 2000 };
     return {
       stableMs: Number.isFinite(stable[next]) ? stable[next] : stable.steady,
-      holdMs: current === "drop" ? 10000
-        : next === "quiet" ? 8500
-        : next === "drop" ? 4500
-        : next === "steady" ? 6500
-        : 7500,
+      holdMs: current === "drop" ? 7500
+        : next === "quiet" ? 6500
+        : next === "drop" ? 3500
+        : next === "steady" ? 5000
+        : 5500,
     };
   }
 
-  function directorCutAllowed({ hasLyrics = false, lineActive = true, lineBoundary = false, wordBoundary = false, priority = "normal" } = {}) {
-    const musicalCut = priority === "beat-switch" || priority === "instrument-lift" || priority === "reentry";
-    return !hasLyrics || lineActive === false || !!lineBoundary || (musicalCut && !!wordBoundary);
+  // Where a lyric-layout change may land. Any line end or instrumental gap is
+  // safe. Musical moments may also cut on a word edge or a pause between words,
+  // and the strongest ones on a beat; ordinary scenery waits for a line end.
+  function directorCutAllowed({
+    hasLyrics = false, lineActive = true, lineBoundary = false, wordBoundary = false,
+    pauseMoment = false, beatMoment = false, priority = "normal",
+  } = {}) {
+    if (!hasLyrics || lineActive === false || !!lineBoundary) return true;
+    const structuralCut = priority === "beat-switch" || priority === "instrument-lift" || priority === "reentry";
+    if (structuralCut) return !!wordBoundary || !!pauseMoment || !!beatMoment;
+    if (priority === "event" || priority === "structural") return !!wordBoundary || !!pauseMoment || !!beatMoment;
+    return false;
   }
 
   function directorLayoutMinimumDwell(priority = "normal") {
     if (priority === "beat-switch") return 2800;
     if (priority === "reentry") return 3400;
     if (priority === "instrument-lift") return 3800;
+    if (priority === "event") return 4200;
     if (priority === "cadence") return 6500;
     return 5200;
   }
@@ -539,6 +555,7 @@
     const base = priority === "beat-switch" ? 5200
       : priority === "reentry" ? 6000
       : priority === "instrument-lift" ? 6200
+      : priority === "event" ? 5200
       : priority === "cadence" ? 7800
       : 7000;
     return glowStyle === "frame" ? Math.max(base, 8500) : base;

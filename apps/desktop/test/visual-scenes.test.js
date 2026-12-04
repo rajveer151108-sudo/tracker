@@ -78,8 +78,8 @@ test("scheduled cadence shuffles layouts and lighting independently without leav
   }
   assert.equal(scene.visual.backdropStyle, "album");
   assert.ok(scene.reasons.includes("normal-paced verse"));
-  assert.ok(directorCadenceDelay(0, true) <= 21000);
-  assert.ok(Math.max(...Array.from({ length: 8 }, (_, index) => directorCadenceDelay(index))) <= 31500);
+  // The timer is only a rare refresh; scene changes are meant to follow the music.
+  assert.ok(directorCadenceDelay(0, true) >= 25000 && directorCadenceDelay(0, true) <= 40000);
   const second = directorCadenceScene({ sequence: 1, baseVisual: {}, signal: { pace: .4, density: .5 } });
   assert.notEqual(second.visual.lyricsLayout, scene.visual.lyricsLayout);
   assert.notEqual(second.visual.glowStyle, scene.visual.glowStyle);
@@ -123,7 +123,8 @@ test("cadence and long sections rotate through distinct layout and glow combinat
   assert.equal(new Set(dropVariants.map((scene) => `${scene.lyricsLayout}:${scene.glowStyle}`)).size, 4);
   assert.equal(directorSectionScene({ section: "rapid", baseVisual: {}, sequence: 3 }).visual.lyricsLayout, "constellation");
   assert.equal(directorSectionScene({ section: "sustain", baseVisual: {}, sequence: 3 }).visual.lyricsLayout, "constellation");
-  assert.ok(Math.max(...Array.from({ length: 8 }, (_, index) => directorCadenceDelay(index))) <= 19000);
+  const delays = Array.from({ length: 8 }, (_, index) => directorCadenceDelay(index));
+  assert.ok(Math.min(...delays) >= 30000 && Math.max(...delays) <= 52000);
   const rememberedBase = directorCadenceScene({ sequence: 4, baseVisual: {} }).visual;
   const rememberedSignature = `${rememberedBase.lyricsLayout}:${rememberedBase.glowStyle}`;
   const remembered = directorCadenceScene({ sequence: 4, baseVisual: {}, recentSignatures: [rememberedSignature] }).visual;
@@ -218,8 +219,35 @@ test("director keeps style changes on lines but lets real production hits use wo
   assert.equal(directorCutAllowed({ hasLyrics: true, lineBoundary: true }), true);
   assert.equal(directorCutAllowed({ hasLyrics: true, lineActive: false, lineBoundary: false }), true);
   assert.equal(directorCutAllowed({ hasLyrics: false, lineBoundary: false }), true);
-  assert.deepEqual(directorSectionTiming("drop", "steady"), { stableMs: 120, holdMs: 4500 });
-  assert.deepEqual(directorSectionTiming("steady", "drop"), { stableMs: 2200, holdMs: 10000 });
+  assert.deepEqual(directorSectionTiming("drop", "steady"), { stableMs: 120, holdMs: 3500 });
+  assert.deepEqual(directorSectionTiming("steady", "drop"), { stableMs: 2000, holdMs: 7500 });
+});
+
+test("musical events cut on a word edge, a pause or a beat, never mid-word", () => {
+  const base = { hasLyrics: true, lineActive: true, lineBoundary: false };
+  // ordinary scenery still waits for a line end
+  assert.equal(directorCutAllowed({ ...base, pauseMoment: true }), false);
+  assert.equal(directorCutAllowed({ ...base, beatMoment: true }), false);
+  // events use a word edge or a pause between words
+  assert.equal(directorCutAllowed({ ...base, priority: "event" }), false);
+  assert.equal(directorCutAllowed({ ...base, priority: "event", pauseMoment: true }), true);
+  assert.equal(directorCutAllowed({ ...base, priority: "event", wordBoundary: true }), true);
+  assert.equal(directorCutAllowed({ ...base, priority: "structural", pauseMoment: true }), true);
+  // the strongest cues may land on a beat or a pause
+  assert.equal(directorCutAllowed({ ...base, priority: "beat-switch", beatMoment: true }), true);
+  assert.equal(directorCutAllowed({ ...base, priority: "reentry", pauseMoment: true }), true);
+});
+
+test("held notes and flow states are answered quickly, and ordinary events are labelled as events", () => {
+  assert.ok(directorSectionTiming("sustain", "steady").stableMs <= 800);
+  assert.ok(directorSectionTiming("rapid", "steady").stableMs <= 1600);
+  const flow = directorDecision({
+    energy: .7, vocal: .8, phrase: .4, pace: .85, density: .75, flow: .75, flowHold: 1, lineActive: 1,
+    wpm: 240, audioConfidence: 1, timingConfidence: 1,
+  });
+  assert.equal(flow.section, "rapid");
+  assert.equal(flow.priority, "event");
+  assert.ok(directorSceneMinimumDwell("event") < directorSceneMinimumDwell("cadence"));
 });
 
 test("director never overlaps layout transitions or machine-guns scene changes", () => {
