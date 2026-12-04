@@ -1,88 +1,114 @@
-  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
-  #edge { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.2s ease; }
-  #edge.on { opacity: 1; }
-  @keyframes breathe { 0%, 100% { filter: brightness(.88); } 50% { filter: brightness(1.15); } }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+#edge { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.2s ease; }
+#edge.on { opacity: 1; }
 
-  #glowbox { position: absolute; inset: 0; }                         /* soft inner glow */
+/* Two stacked layers let one glow style melt into the next: the incoming layer
+   fades up while the outgoing one keeps moving and fades away. */
+.layer { position: absolute; inset: 0; display: none; opacity: 0;
+         transition: opacity .8s cubic-bezier(.45, 0, .85, .55); }
+.layer.live { display: block; }
+.layer.shown { opacity: 1; transition-duration: 1s; transition-timing-function: cubic-bezier(.25, .1, .25, 1); }
 
-  /* the moving light: a coloured gradient seen only through a thin frame, then blurred */
-  #ringwrap { position: absolute; inset: 0; display: none; filter: blur(var(--rb, 22px)); }
-  #ring { position: absolute; inset: 0; padding: var(--rt, 14px); overflow: hidden;
-          -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-          -webkit-mask-composite: xor; }
-  #spin { position: absolute; left: 50%; top: 50%; width: 125vmax; height: 125vmax; margin: -62.5vmax 0 0 -62.5vmax; }
-  #spin.rotate { animation: spin 9s linear infinite; }
-  #spin.comet { animation: spin 5s linear infinite; }
-  #atmosphere { display: none; position: absolute; inset: 0; box-sizing: border-box; opacity: var(--atmo-o, .65); }
-  #atmosphere::before, #atmosphere::after { content: ""; position: absolute; pointer-events: none; }
+.glowbox { position: absolute; inset: 0; }                         /* soft inner glow */
 
-  /* Aurora: slow curtains that live at the outer edge and breathe with vocals. */
-  #edge[data-mode="aurora"] #atmosphere { display: block; overflow: hidden;
-    background:
-      radial-gradient(ellipse 58% 22% at 15% -4%, rgba(var(--atmo-a),.95), transparent 72%),
-      radial-gradient(ellipse 62% 23% at 86% 103%, rgba(var(--atmo-b),.88), transparent 74%),
-      radial-gradient(ellipse 20% 64% at -5% 56%, rgba(var(--atmo-b),.58), transparent 76%),
-      radial-gradient(ellipse 18% 58% at 104% 38%, rgba(var(--atmo-a),.52), transparent 76%);
-    filter: blur(var(--atmo-blur, 28px)) saturate(1.28); animation: auroraDrift var(--atmo-speed, 8s) ease-in-out infinite alternate; }
-  #edge[data-mode="aurora"] #atmosphere::before { inset: -12% -18%; opacity: .52;
-    background: conic-gradient(from 18deg at 50% 50%, transparent 0 36%, rgba(var(--atmo-a),.42) 43%, transparent 50% 72%, rgba(var(--atmo-b),.38) 80%, transparent 87%);
-    animation: auroraTurn calc(var(--atmo-speed, 8s) * 2.4) linear infinite; }
+/* the moving light: a coloured gradient seen only through a thin frame, then blurred */
+.ringwrap { position: absolute; inset: 0; display: none; filter: blur(var(--rb, 16px)); }
+.ring { position: absolute; inset: 0; padding: var(--rt, 12px); overflow: hidden;
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor; }
+.spin { position: absolute; left: 50%; top: 50%; width: 125vmax; height: 125vmax; margin: -62.5vmax 0 0 -62.5vmax; }
+.spin.rotate { animation: spin 9s linear infinite; }
+.spin.comet { animation: spin 5s linear infinite; }
+.spin.halo { animation: spin 24s linear infinite; }
+/* Halo: no ring at all. The travelling colour is seen through a feathered edge
+   vignette, so it reads as light bleeding around the screen. */
+.layer[data-mode="halo"] .ringwrap { display: block; filter: blur(34px) saturate(1.2); }
+.layer[data-mode="halo"] .ring { padding: 0;
+  -webkit-mask: radial-gradient(ellipse 78% 72% at 50% 50%, transparent 56%, rgba(0,0,0,.55) 82%, #000 100%);
+  -webkit-mask-composite: source-over; }
 
-  /* Halo: concentric, almost-circular edge light for held and quieter moments. */
-  #edge[data-mode="halo"] #atmosphere { display: block; inset: 3.5%; border-radius: 42%;
-    border: max(1px,var(--atmo-line,3px)) solid rgba(var(--atmo-a),.34);
-    box-shadow: 0 0 var(--atmo-bloom,80px) rgba(var(--atmo-a),.42), inset 0 0 var(--atmo-bloom,80px) rgba(var(--atmo-b),.32);
-    animation: haloBreathe var(--atmo-speed, 7s) ease-in-out infinite; }
-  #edge[data-mode="halo"] #atmosphere::before { inset: 5%; border-radius: 44%; border: 1px solid rgba(var(--atmo-b),.48);
-    box-shadow: 0 0 calc(var(--atmo-bloom,80px) * .55) rgba(var(--atmo-b),.38); }
+.atmosphere { display: none; position: absolute; inset: 0; box-sizing: border-box; opacity: var(--atmo-o, .65); }
+.atmosphere::before, .atmosphere::after { content: ""; position: absolute; pointer-events: none; }
 
-  /* Prism: a faceted border with opposing colour planes, reserved for hits. */
-  #edge[data-mode="prism"] #atmosphere { display: block; padding: var(--atmo-width,18px);
-    background: conic-gradient(from var(--prism-turn,0deg), rgba(var(--atmo-a),.98), transparent 13%, rgba(255,255,255,.64) 21%, rgba(var(--atmo-b),.96) 34%, transparent 48%, rgba(var(--atmo-a),.9) 63%, transparent 77%, rgba(var(--atmo-b),.92));
-    -webkit-mask: linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor;
-    background-size: 180% 180%; filter: drop-shadow(0 0 var(--atmo-bloom,80px) rgba(var(--atmo-a),.66));
-    animation: prismShift var(--atmo-speed, 5s) linear infinite; }
-  #edge[data-mode="prism"] #atmosphere::after { inset: 0; box-shadow: inset 0 0 calc(var(--atmo-bloom,80px) * .72) rgba(var(--atmo-b),.38); }
+/* Aurora: slow curtains that live at the outer edge and breathe with vocals. */
+.layer[data-mode="aurora"] .atmosphere { display: block; overflow: hidden;
+  background:
+    radial-gradient(ellipse 58% 22% at 15% -4%, rgba(var(--atmo-a),.95), transparent 72%),
+    radial-gradient(ellipse 62% 23% at 86% 103%, rgba(var(--atmo-b),.88), transparent 74%),
+    radial-gradient(ellipse 20% 64% at -5% 56%, rgba(var(--atmo-b),.58), transparent 76%),
+    radial-gradient(ellipse 18% 58% at 104% 38%, rgba(var(--atmo-a),.52), transparent 76%);
+  filter: blur(var(--atmo-blur, 28px)) saturate(1.28); animation: auroraDrift 8s ease-in-out infinite alternate; }
+.layer[data-mode="aurora"] .atmosphere::before { inset: -12% -18%; opacity: .52;
+  background: conic-gradient(from 18deg at 50% 50%, transparent 0 36%, rgba(var(--atmo-a),.42) 43%, transparent 50% 72%, rgba(var(--atmo-b),.38) 80%, transparent 87%);
+  animation: auroraTurn 19s linear infinite; }
 
-  /* Horizon: two long cinematic beams that rise and fall instead of orbiting. */
-  #edge[data-mode="horizon"] #atmosphere { display: block; overflow: hidden; }
-  #edge[data-mode="horizon"] #atmosphere::before,
-  #edge[data-mode="horizon"] #atmosphere::after { left: -8%; width: 116%; height: var(--atmo-width,18px);
-    background: linear-gradient(90deg,transparent,rgba(var(--atmo-a),.82) 24%,rgba(255,255,255,.72) 50%,rgba(var(--atmo-b),.86) 76%,transparent);
-    filter: blur(calc(var(--atmo-line,3px) * .65)); box-shadow: 0 0 var(--atmo-bloom,80px) rgba(var(--atmo-a),.58); }
-  #edge[data-mode="horizon"] #atmosphere::before { top: 3%; animation: horizonTop var(--atmo-speed, 6s) ease-in-out infinite alternate; }
-  #edge[data-mode="horizon"] #atmosphere::after { bottom: 3%; transform: scaleX(-1); animation: horizonBottom var(--atmo-speed, 6s) ease-in-out infinite alternate; }
+/* Prism: a faceted border with opposing colour planes, reserved for hits. */
+.layer[data-mode="prism"] .atmosphere { display: block; padding: var(--atmo-width,18px);
+  background: conic-gradient(from var(--prism-turn,0deg), rgba(var(--atmo-a),.98), transparent 13%, rgba(255,255,255,.64) 21%, rgba(var(--atmo-b),.96) 34%, transparent 48%, rgba(var(--atmo-a),.9) 63%, transparent 77%, rgba(var(--atmo-b),.92));
+  -webkit-mask: linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor;
+  background-size: 180% 180%; filter: drop-shadow(0 0 var(--atmo-bloom,80px) rgba(var(--atmo-a),.66));
+  animation: prismShift 5s linear infinite; }
+.layer[data-mode="prism"] .atmosphere::after { inset: 0; box-shadow: inset 0 0 calc(var(--atmo-bloom,80px) * .72) rgba(var(--atmo-b),.38); }
 
-  /* Eclipse: off-axis orbital rings with an intentionally untouched centre. */
-  #edge[data-mode="eclipse"] #atmosphere{display:block;inset:4% 7%;padding:var(--atmo-width,18px);border-radius:50%;background:conic-gradient(from 38deg,transparent 0 12%,rgba(var(--atmo-a),.18) 18%,rgba(255,255,255,.9) 24%,rgba(var(--atmo-b),.92) 31%,transparent 42% 68%,rgba(var(--atmo-a),.86) 78%,rgba(255,255,255,.58) 84%,transparent 92%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;filter:drop-shadow(0 0 var(--atmo-bloom,80px) rgba(var(--atmo-a),.62));animation:eclipseOrbit calc(var(--atmo-speed,7s) * 1.8) linear infinite}
-  #edge[data-mode="eclipse"] #atmosphere::before{inset:8% 11%;border:var(--atmo-line,3px) solid rgba(var(--atmo-b),.38);border-radius:50%;box-shadow:0 0 calc(var(--atmo-bloom,80px) * .52) rgba(var(--atmo-b),.38);animation:eclipseBreathe var(--atmo-speed,7s) ease-in-out infinite}
-  #edge[data-mode="eclipse"] #atmosphere::after{inset:17% 19%;border-top:1px solid rgba(255,255,255,.42);border-bottom:1px solid rgba(var(--atmo-a),.28);border-radius:50%;transform:rotate(-18deg);opacity:.68}
+/* Horizon: two wide, feathered sheets of light that drift across the frame, each
+   with a hot core and a soft falloff, instead of thin lines. */
+.layer[data-mode="horizon"] .atmosphere { display: block; overflow: hidden; }
+.layer[data-mode="horizon"] .atmosphere::before,
+.layer[data-mode="horizon"] .atmosphere::after { left: -6%; width: 112%; height: calc(var(--atmo-width,18px) * 6.2);
+  background:
+    radial-gradient(ellipse 18% 30% at 50% 50%, rgba(var(--atmo-h),.95), transparent 74%),
+    linear-gradient(180deg, transparent 0, rgba(var(--atmo-a),.2) 16%, rgba(var(--atmo-a),.62) 38%, rgba(var(--atmo-h),.95) 50%, rgba(var(--atmo-b),.6) 62%, rgba(var(--atmo-b),.2) 84%, transparent 100%);
+  -webkit-mask: linear-gradient(90deg, transparent 0, #000 20%, #000 80%, transparent 100%);
+  filter: blur(calc(var(--atmo-line,3px) * .55)) saturate(1.25); }
+.layer[data-mode="horizon"] .atmosphere::before { top: 1%; animation: horizonTop 6s ease-in-out infinite alternate; }
+.layer[data-mode="horizon"] .atmosphere::after { bottom: 1%; transform: scaleX(-1); animation: horizonBottom 6s ease-in-out infinite alternate; }
 
-  /* Nebula: asymmetric corner clouds. It reads as depth around a dual-vocal
-     scene without placing a fog layer over the words themselves. */
-  #edge[data-mode="nebula"] #atmosphere{display:block;overflow:hidden;background:radial-gradient(ellipse 44% 34% at -4% -5%,rgba(var(--atmo-a),.94),transparent 72%),radial-gradient(ellipse 40% 38% at 103% 104%,rgba(var(--atmo-b),.9),transparent 74%),radial-gradient(ellipse 18% 56% at 102% 12%,rgba(var(--atmo-a),.3),transparent 77%),radial-gradient(ellipse 18% 52% at -3% 88%,rgba(var(--atmo-b),.28),transparent 78%);filter:blur(calc(var(--atmo-blur,28px) * .72)) saturate(1.42);animation:nebulaDrift calc(var(--atmo-speed,8s) * 1.45) ease-in-out infinite alternate}
-  #edge[data-mode="nebula"] #atmosphere::before{inset:-12%;background:conic-gradient(from 28deg at 0 0,rgba(255,255,255,.38),rgba(var(--atmo-a),.36) 8%,transparent 18% 79%,rgba(var(--atmo-b),.24) 91%,transparent);filter:blur(calc(var(--atmo-blur,28px) * .46));opacity:.68}
-  #edge[data-mode="nebula"] #atmosphere::after{right:-12%;bottom:-16%;width:52%;height:54%;border-radius:50%;border:1px solid rgba(var(--atmo-b),.34);box-shadow:0 0 var(--atmo-bloom,80px) rgba(var(--atmo-b),.46),inset 0 0 calc(var(--atmo-bloom,80px) * .54) rgba(var(--atmo-a),.24);transform:rotate(-24deg)}
-  #frame { display: none; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  #frame path { fill: none; stroke: rgba(var(--frame-a), var(--frame-o, .6)); stroke-width: var(--frame-w, 3px); vector-effect: non-scaling-stroke;
-                filter: drop-shadow(0 0 var(--frame-b, 18px) rgba(var(--frame-a), .95)); }
-  #frame .spark { stroke: rgba(var(--frame-bc), var(--streak-o, .98)); stroke-width: calc(var(--frame-w, 3px) * 1.25); stroke-linecap: round;
-                  stroke-dasharray: var(--frame-dash, 55) calc(1000 - var(--frame-dash, 55)); stroke-dashoffset: var(--frame-offset, 0); }
-  #frame .flowAura, #frame .flowHalo, #frame .flow { display: none; }
-  #frame .flowStopA { stop-color: rgb(var(--frame-a)); }
-  #frame .flowStopB { stop-color: rgb(var(--frame-bc)); }
-  #frame[data-mode="flowline"] path { opacity: 0; }
-  #frame[data-mode="flowline"] :is(.flowAura,.flowHalo,.flow) { display: block; stroke: url(#flowGradient); stroke-linecap: square; stroke-linejoin: round; stroke-dasharray: 500 500; stroke-dashoffset: var(--frame-offset, 0); }
-  #frame[data-mode="flowline"] .flowAura { opacity: var(--flow-aura-o, .2); stroke-width: calc(var(--frame-w, 10px) * 3.1); filter: blur(calc(var(--frame-w, 10px) * .72)); }
-  #frame[data-mode="flowline"] .flowHalo { opacity: var(--flow-halo-o, .55); stroke-width: calc(var(--frame-w, 10px) * 1.8); filter: drop-shadow(0 0 calc(var(--frame-w, 10px) * .7) rgba(var(--frame-a),.72)) drop-shadow(0 0 calc(var(--frame-w, 10px) * 1.15) rgba(var(--frame-bc),.52)); }
-  #frame[data-mode="flowline"] .flow { opacity: var(--streak-o, .98); stroke-width: var(--frame-w, 10px); filter: drop-shadow(0 0 calc(var(--frame-w, 10px) * .28) rgba(255,255,255,.3)); }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @keyframes auroraDrift { 0%{transform:scale(1) translate3d(-1%,1%,0);filter:blur(var(--atmo-blur,28px)) saturate(1.12)} 100%{transform:scale(1.05) translate3d(1.5%,-1%,0);filter:blur(var(--atmo-blur,28px)) saturate(1.52)} }
-  @keyframes auroraTurn { to { transform:rotate(360deg) scale(1.04); } }
-  @keyframes haloBreathe { 0%,100%{transform:scale(.985);filter:saturate(.9) brightness(.82)} 50%{transform:scale(1.015);filter:saturate(1.28) brightness(1.12)} }
-  @keyframes prismShift { 0%{background-position:0 0;filter:drop-shadow(0 0 var(--atmo-bloom,80px) rgba(var(--atmo-a),.58))} 50%{background-position:100% 100%;filter:drop-shadow(0 0 calc(var(--atmo-bloom,80px) * 1.15) rgba(var(--atmo-b),.74))} 100%{background-position:0 0;filter:drop-shadow(0 0 var(--atmo-bloom,80px) rgba(var(--atmo-a),.58))} }
-  @keyframes horizonTop { from{transform:translateY(-30%) scaleX(.82);opacity:.62} to{transform:translateY(130%) scaleX(1);opacity:1} }
-  @keyframes horizonBottom { from{transform:translateY(30%) scaleX(-.82);opacity:.58} to{transform:translateY(-130%) scaleX(-1);opacity:1} }
-  @keyframes eclipseOrbit{to{transform:rotate(360deg)}}
-  @keyframes eclipseBreathe{0%,100%{transform:scale(.985);opacity:.48}50%{transform:scale(1.025);opacity:.95}}
-  @keyframes nebulaDrift{from{transform:scale(1) translate3d(-1%,1%,0);filter:blur(calc(var(--atmo-blur,28px) * .72)) saturate(1.2)}to{transform:scale(1.06) translate3d(1.5%,-1.5%,0);filter:blur(calc(var(--atmo-blur,28px) * .84)) saturate(1.58)}}
+/* Eclipse: off-axis orbital rings with an intentionally untouched centre. */
+.layer[data-mode="eclipse"] .atmosphere{display:block;inset:4% 7%;padding:var(--atmo-width,18px);border-radius:50%;background:conic-gradient(from 38deg,transparent 0 10%,rgba(var(--atmo-a),.3) 16%,rgba(var(--atmo-a),.85) 22%,rgba(var(--atmo-h),1) 27%,rgba(var(--atmo-b),.92) 32%,transparent 44% 66%,rgba(var(--atmo-a),.5) 74%,rgba(var(--atmo-b),.9) 82%,rgba(var(--atmo-h),.7) 85%,transparent 94%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;filter:drop-shadow(0 0 var(--atmo-bloom,80px) rgba(var(--atmo-a),.7)) blur(.6px);animation:eclipseOrbit 12.6s linear infinite}
+.layer[data-mode="eclipse"] .atmosphere::before{inset:8% 11%;border:var(--atmo-line,3px) solid rgba(var(--atmo-b),.42);border-radius:50%;box-shadow:0 0 calc(var(--atmo-bloom,80px) * .52) rgba(var(--atmo-b),.4),inset 0 0 calc(var(--atmo-bloom,80px) * .4) rgba(var(--atmo-b),.18);animation:eclipseBreathe 7s ease-in-out infinite}
+.layer[data-mode="eclipse"] .atmosphere::after{inset:17% 19%;border-top:1px solid rgba(255,255,255,.5);border-bottom:1px solid rgba(var(--atmo-a),.34);border-radius:50%;transform:rotate(-18deg);opacity:.7}
+
+/* Nebula: asymmetric corner clouds. It reads as depth around a dual-vocal
+   scene without placing a fog layer over the words themselves. */
+.layer[data-mode="nebula"] .atmosphere{display:block;overflow:hidden;background:radial-gradient(ellipse 44% 34% at -4% -5%,rgba(var(--atmo-a),.94),transparent 72%),radial-gradient(ellipse 40% 38% at 103% 104%,rgba(var(--atmo-b),.9),transparent 74%),radial-gradient(ellipse 18% 56% at 102% 12%,rgba(var(--atmo-a),.3),transparent 77%),radial-gradient(ellipse 18% 52% at -3% 88%,rgba(var(--atmo-b),.28),transparent 78%);filter:blur(calc(var(--atmo-blur,28px) * .72)) saturate(1.42);animation:nebulaDrift 11.6s ease-in-out infinite alternate}
+.layer[data-mode="nebula"] .atmosphere::before{inset:-12%;background:conic-gradient(from 28deg at 0 0,rgba(255,255,255,.38),rgba(var(--atmo-a),.36) 8%,transparent 18% 79%,rgba(var(--atmo-b),.24) 91%,transparent);filter:blur(calc(var(--atmo-blur,28px) * .46));opacity:.68}
+.layer[data-mode="nebula"] .atmosphere::after{right:-12%;bottom:-16%;width:52%;height:54%;border-radius:50%;border:1px solid rgba(var(--atmo-b),.34);box-shadow:0 0 var(--atmo-bloom,80px) rgba(var(--atmo-b),.46),inset 0 0 calc(var(--atmo-bloom,80px) * .54) rgba(var(--atmo-a),.24);transform:rotate(-24deg)}
+
+.frame { display: none; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.frame path { fill: none; stroke: rgba(var(--frame-a), var(--frame-o, .6)); stroke-width: var(--frame-w, 3px); vector-effect: non-scaling-stroke;
+              filter: drop-shadow(0 0 var(--frame-b, 18px) rgba(var(--frame-a), .95)); }
+.frame .spark { stroke: rgba(var(--frame-bc), var(--streak-o, .98)); stroke-width: calc(var(--frame-w, 3px) * 1.25); stroke-linecap: round;
+                stroke-dasharray: var(--frame-dash, 55) calc(1000 - var(--frame-dash, 55)); stroke-dashoffset: var(--frame-offset, 0); }
+.frame .flowAura, .frame .flowHalo, .frame .flow, .frame .inner, .frame .corners, .frame .sparkCore { display: none; }
+.frame .flowStopA { stop-color: rgb(var(--frame-a)); }
+.frame .flowStopB { stop-color: rgb(var(--frame-bc)); }
+
+/* Broken frame, furnished: a gradient rail, a fainter inner rail for depth, hot
+   corner brackets, and a travelling spark with a white core. */
+.frame[data-mode="frame"] .base { stroke-width: calc(var(--frame-w, 3px) * 1.2); opacity: var(--frame-o, .7);
+  filter: drop-shadow(0 0 calc(var(--frame-b, 18px) * .55) rgba(var(--frame-a), .85)); }
+.frame[data-mode="frame"] .inner { display: block; stroke: rgba(var(--frame-bc), .55); stroke-width: 1px; opacity: .42; filter: none;
+  transform-box: view-box; transform-origin: 50% 50%; transform: scale(.972); }
+.frame[data-mode="frame"] .corners { display: block; stroke: rgba(var(--frame-h), .95); stroke-width: calc(var(--frame-w, 3px) * 1.7);
+  stroke-linecap: square; opacity: calc(.55 + var(--frame-o, .6) * .45); filter: drop-shadow(0 0 calc(var(--frame-b, 18px) * .5) rgba(var(--frame-bc), .95)); }
+.frame[data-mode="frame"] .sparkCore { display: block; stroke: rgba(255,255,255,.96); stroke-width: calc(var(--frame-w, 3px) * .6); stroke-linecap: round; filter: none; opacity: var(--streak-o, .98); }
+.frame[data-mode="frame"] .spark { filter: drop-shadow(0 0 calc(var(--frame-b, 18px) * .9) rgba(var(--frame-bc), 1)); }
+
+.frame[data-mode="flowline"] path { opacity: 0; }
+.frame[data-mode="flowline"] :is(.flowAura,.flowHalo,.flow) { display: block; stroke-linecap: square; stroke-linejoin: round; stroke-dasharray: 500 500; stroke-dashoffset: var(--frame-offset, 0); }
+.frame[data-mode="flowline"] .flowAura { opacity: var(--flow-aura-o, .2); stroke-width: calc(var(--frame-w, 10px) * 3.1); filter: blur(calc(var(--frame-w, 10px) * .72)); }
+.frame[data-mode="flowline"] .flowHalo { opacity: var(--flow-halo-o, .55); stroke-width: calc(var(--frame-w, 10px) * 1.8); filter: drop-shadow(0 0 calc(var(--frame-w, 10px) * .7) rgba(var(--frame-a),.72)) drop-shadow(0 0 calc(var(--frame-w, 10px) * 1.15) rgba(var(--frame-bc),.52)); }
+.frame[data-mode="flowline"] .flow { opacity: var(--streak-o, .98); stroke-width: var(--frame-w, 10px); filter: drop-shadow(0 0 calc(var(--frame-w, 10px) * .28) rgba(255,255,255,.3)); }
+#layerA .frame[data-mode="flowline"] :is(.flowAura,.flowHalo,.flow) { stroke: url(#flowGradientA); }
+#layerA .frame[data-mode="frame"] .base { stroke: url(#frameGradientA); }
+#layerB .frame[data-mode="flowline"] :is(.flowAura,.flowHalo,.flow) { stroke: url(#flowGradientB); }
+#layerB .frame[data-mode="frame"] .base { stroke: url(#frameGradientB); }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes auroraDrift { 0%{transform:scale(1) translate3d(-1%,1%,0);filter:blur(var(--atmo-blur,28px)) saturate(1.12)} 100%{transform:scale(1.05) translate3d(1.5%,-1%,0);filter:blur(var(--atmo-blur,28px)) saturate(1.52)} }
+@keyframes auroraTurn { to { transform:rotate(360deg) scale(1.04); } }
+@keyframes prismShift { 0%{background-position:0 0;filter:drop-shadow(0 0 var(--atmo-bloom,80px) rgba(var(--atmo-a),.58))} 50%{background-position:100% 100%;filter:drop-shadow(0 0 calc(var(--atmo-bloom,80px) * 1.15) rgba(var(--atmo-b),.74))} 100%{background-position:0 0;filter:drop-shadow(0 0 var(--atmo-bloom,80px) rgba(var(--atmo-a),.58))} }
+@keyframes horizonTop { from{transform:translateY(-30%) scaleX(.82);opacity:.62} to{transform:translateY(130%) scaleX(1);opacity:1} }
+@keyframes horizonBottom { from{transform:translateY(30%) scaleX(-.82);opacity:.58} to{transform:translateY(-130%) scaleX(-1);opacity:1} }
+@keyframes eclipseOrbit{to{transform:rotate(360deg)}}
+@keyframes eclipseBreathe{0%,100%{transform:scale(.985);opacity:.48}50%{transform:scale(1.025);opacity:.95}}
+@keyframes nebulaDrift{from{transform:scale(1) translate3d(-1%,1%,0);filter:blur(calc(var(--atmo-blur,28px) * .72)) saturate(1.2)}to{transform:scale(1.06) translate3d(1.5%,-1.5%,0);filter:blur(calc(var(--atmo-blur,28px) * .84)) saturate(1.58)}}

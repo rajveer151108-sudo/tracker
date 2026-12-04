@@ -217,7 +217,7 @@ function registerIpc() {
     if (typeof value === "number") glow.beat(value);
     else if (value && typeof value === "object") {
       const motion = {};
-      for (const key of ["impact", "energy", "vocal", "lift", "word", "pace", "build", "duck", "drop", "emotion", "syllable", "phrase", "sibilance"]) {
+      for (const key of ["impact", "energy", "vocal", "lift", "word", "pace", "build", "duck", "drop", "emotion", "syllable", "phrase", "sibilance", "tempo", "pull"]) {
         if (typeof value[key] === "number" && Number.isFinite(value[key])) {
           motion[key] = Math.max(0, Math.min(1.5, value[key]));
         }

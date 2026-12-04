@@ -6,23 +6,60 @@
 </head>
 <body>
   <div id="edge">
-    <div id="glowbox"></div>
-    <div id="ringwrap"><div id="ring"><div id="spin"></div></div></div>
-    <div id="atmosphere" aria-hidden="true"></div>
-    <svg id="frame" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="flowGradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="600">
-          <stop class="flowStopA" offset="0" />
-          <stop class="flowStopB" offset=".52" />
-          <stop class="flowStopA" offset="1" />
-        </linearGradient>
-      </defs>
-      <path d="M18 30H402Q432 30 440 9H560Q568 30 598 30H982V402M982 468V570H620M380 570H18V210M18 145V30" pathLength="1000" />
-      <path class="spark" d="M18 30H402Q432 30 440 9H560Q568 30 598 30H982V402M982 468V570H620M380 570H18V210M18 145V30" pathLength="1000" />
-      <path class="flowAura" d="M1 1H999V599H1Z" pathLength="1000" />
-      <path class="flowHalo" d="M1 1H999V599H1Z" pathLength="1000" />
-      <path class="flow" d="M1 1H999V599H1Z" pathLength="1000" />
-    </svg>
+    <div class="layer" id="layerA" data-mode="steady">
+      <div class="glowbox"></div>
+      <div class="ringwrap"><div class="ring"><div class="spin"></div></div></div>
+      <div class="atmosphere" aria-hidden="true"></div>
+      <svg class="frame" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="flowGradientA" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="600">
+            <stop class="flowStopA" offset="0" />
+            <stop class="flowStopB" offset=".52" />
+            <stop class="flowStopA" offset="1" />
+          </linearGradient>
+          <linearGradient id="frameGradientA" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="600">
+            <stop class="flowStopA" offset="0" />
+            <stop class="flowStopB" offset=".5" />
+            <stop class="flowStopA" offset="1" />
+          </linearGradient>
+        </defs>
+        <path class="base" d="M18 30H402Q432 30 440 9H560Q568 30 598 30H982V402M982 468V570H620M380 570H18V210M18 145V30" pathLength="1000" />
+        <path class="inner" d="M18 30H402Q432 30 440 9H560Q568 30 598 30H982V402M982 468V570H620M380 570H18V210M18 145V30" pathLength="1000" />
+        <path class="corners" d="M18 74V30H62M938 30H982V74M982 526V570H938M62 570H18V526" />
+        <path class="spark" d="M18 30H402Q432 30 440 9H560Q568 30 598 30H982V402M982 468V570H620M380 570H18V210M18 145V30" pathLength="1000" />
+        <path class="sparkCore" d="M18 30H402Q432 30 440 9H560Q568 30 598 30H982V402M982 468V570H620M380 570H18V210M18 145V30" pathLength="1000" />
+        <path class="flowAura" d="M1 1H999V599H1Z" pathLength="1000" />
+        <path class="flowHalo" d="M1 1H999V599H1Z" pathLength="1000" />
+        <path class="flow" d="M1 1H999V599H1Z" pathLength="1000" />
+      </svg>
+    </div>
+    <div class="layer" id="layerB" data-mode="steady">
+      <div class="glowbox"></div>
+      <div class="ringwrap"><div class="ring"><div class="spin"></div></div></div>
+      <div class="atmosphere" aria-hidden="true"></div>
+      <svg class="frame" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="flowGradientB" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="600">
+            <stop class="flowStopA" offset="0" />
+            <stop class="flowStopB" offset=".52" />
+            <stop class="flowStopA" offset="1" />
+          </linearGradient>
+          <linearGradient id="frameGradientB" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="600">
+            <stop class="flowStopA" offset="0" />
+            <stop class="flowStopB" offset=".5" />
+            <stop class="flowStopA" offset="1" />
+          </linearGradient>
+        </defs>
+        <path class="base" d="M18 30H402Q432 30 440 9H560Q568 30 598 30H982V402M982 468V570H620M380 570H18V210M18 145V30" pathLength="1000" />
+        <path class="inner" d="M18 30H402Q432 30 440 9H560Q568 30 598 30H982V402M982 468V570H620M380 570H18V210M18 145V30" pathLength="1000" />
+        <path class="corners" d="M18 74V30H62M938 30H982V74M982 526V570H938M62 570H18V526" />
+        <path class="spark" d="M18 30H402Q432 30 440 9H560Q568 30 598 30H982V402M982 468V570H620M380 570H18V210M18 145V30" pathLength="1000" />
+        <path class="sparkCore" d="M18 30H402Q432 30 440 9H560Q568 30 598 30H982V402M982 468V570H620M380 570H18V210M18 145V30" pathLength="1000" />
+        <path class="flowAura" d="M1 1H999V599H1Z" pathLength="1000" />
+        <path class="flowHalo" d="M1 1H999V599H1Z" pathLength="1000" />
+        <path class="flow" d="M1 1H999V599H1Z" pathLength="1000" />
+      </svg>
+    </div>
   </div>
 <script src="src/overlay/app.js"></script>
 </body>

@@ -6,6 +6,7 @@
   let beatOn = false, beatStarting = false;
   let pulse = 0, avgBass = 0, lastBeat = 0, outLevel = 0, lastSend = 0, lastBass = 0, peak = 0;
   let sendPeak = 0, sendUrgent = false, prevDropFlash = 0;
+  let motionTempo = .4, motionPull = 0, cachedPitchHz = 0, pitchStableMs = 0, lastPitchBin = 0;
   let motionEnergy = 0, motionVocal = 0, motionLift = 0, motionSyllable = 0, motionPhrase = 0, motionSibilance = 0;
   let energyPeak = 0.08, vocalPeak = 0.08, vocalFloor = 0.015, fluxPeak = 0.025;
   let motionShort = 0, motionLong = 0, motionBuild = 0, motionDuck = 0, dropFlash = 0, dropArmedUntil = 0;
@@ -53,6 +54,7 @@
     structureLowActivity = structureQuietHold = structureQuietConfidence = structureReentry = 0;
     audioLoudnessTrend = audioVocalTrend = audioBeatConfidence = audioBpm = audioBassLevel = audioFluxLevel = 0;
     audioDrumChange = audioHarmonyChange = audioProductionAgreement = audioTonality = audioOnsetDensity = 0;
+    motionTempo = .4; motionPull = 0; pitchStableMs = 0; cachedPitchHz = 0;
     lastVoiceAnalysis = lastProductionAnalysis = 0;
     pendingProductionBeatHit = false;
     cachedRms = 0;
@@ -132,6 +134,7 @@
     motionEnergy = motionVocal = motionLift = motionSyllable = motionPhrase = motionSibilance = motionShort = motionLong = motionBuild = motionDuck = dropFlash = pulse = outLevel = 0;
     structureContrast = structureTimbreShift = structureSwitchUp = structureSwitchDown = structureProductionSwitch = structureSwitchConfidence = structureArrangementLift = structureTimbreEvidence = structureLoudnessEvidence = structureLowActivity = structureQuietHold = structureQuietConfidence = structureReentry = audioLoudnessTrend = audioVocalTrend = audioBeatConfidence = audioBpm = audioBassLevel = audioFluxLevel = 0;
     audioDrumChange = audioHarmonyChange = audioProductionAgreement = audioTonality = audioOnsetDensity = 0;
+    motionTempo = .4; motionPull = 0; pitchStableMs = 0; cachedPitchHz = 0;
     resetAudioStructureAnalysis();
     window.tracker.sendBeat(applyMusicMotion({ impact: 0, energy: 0, vocal: 0, lift: 0, word: 0, pace: 0,
       build: 0, duck: 0, drop: 0, emotion: 0, syllable: 0, phrase: 0, sibilance: 0 }));
@@ -300,7 +303,8 @@
     return { impact: glowImpact, energy: glowEnergy, vocal: glowVocal, lift: glowLift,
       build: glowBuild, duck: glowDuck, drop: glowDrop, emotion: forGlow(motion.emotion),
       syllable: glowSyllable, phrase: glowPhrase, sibilance: glowSibilance,
-      word: glowWord, pace: forGlow(motion.pace), sway: (Number(motion.sway) || 0) * Math.min(1.5, glowStrength) };
+      word: glowWord, pace: forGlow(motion.pace),
+      tempo: glowStrength > 0 ? clampMotion(motion.tempo) : .4, pull: forGlow(motion.pull), sway: (Number(motion.sway) || 0) * Math.min(1.5, glowStrength) };
   }
 
   function beatStep(tNow, dt) {
@@ -333,6 +337,24 @@
         magnitude += value;
       }
       cachedCentroid = magnitude > 0.01 ? weighted / magnitude : 180;
+      // Dominant tone in the voice range. A held high note shows up as a strong,
+      // steady peak; passing syllables and drums do not stay on one bin.
+      const pLo = Math.max(2, Math.floor(220 / binHz)), pHi = Math.min(freq.length - 3, Math.ceil(1500 / binHz));
+      let peakBin = 0, peakVal = 0, rangeSum = 0;
+      for (let i = pLo; i <= pHi; i++) {
+        const v = freq[i];
+        rangeSum += v;
+        if (v > peakVal && v >= freq[i - 1] && v >= freq[i + 1]) { peakVal = v; peakBin = i; }
+      }
+      const rangeMean = rangeSum / Math.max(1, pHi - pLo + 1);
+      if (peakBin && peakVal > 80 && peakVal > rangeMean * 2.4) {
+        pitchStableMs = Math.abs(peakBin - lastPitchBin) <= 1 ? Math.min(2000, pitchStableMs + 30) : 0;
+        lastPitchBin = peakBin;
+        cachedPitchHz = peakBin * binHz;
+      } else {
+        pitchStableMs = 0;
+        cachedPitchHz = 0;
+      }
       lastVoiceAnalysis = tNow;
     }
     const voice = cachedVoice;
@@ -380,6 +402,12 @@
     const sibilanceTarget = clamp01(sibilanceRaw / Math.max(.035, vocalPeak * 1.22)) * vocalTarget;
 
     const liftTarget = Math.max(0, Math.min(1, (cachedCentroid - 450) / 2400)) * vocalTarget;
+    // "Pull": a sustained, high, steady vocal note (opera, a belted bridge). Fast
+    // rap flow never qualifies because its words keep moving.
+    const pitchHigh = cachedPitchHz ? clamp01((cachedPitchHz - 600) / 560) : 0;
+    const noteHeld = clamp01((pitchStableMs - 140) / 520);
+    const pullTarget = pitchHigh * noteHeld * vocalTarget * (1 - clamp01(lyricWordPace * .9));
+    motionPull = follow(motionPull, pullTarget, .22, .6, dt);
     if (productionDue) {
       const structure = audioStructureDetector.update({
         bands: [bass, bandLevel(170, 520, binHz), bandLevel(520, 1800, binHz), bandLevel(1800, 5200, binHz), bandLevel(5200, 10000, binHz)],
@@ -444,6 +472,23 @@
     if (structureSwitchDown > .35) motionDuck = Math.max(motionDuck, structureSwitchDown * .9);
     dropFlash *= Math.exp(-dt / 0.28);
 
+    // Travel speed of the light. Tempo sets the base pace, build-ups and rap flow
+    // push it up smoothly, a drop bursts it, and quiet/switch-down moments pull it
+    // right back so a calm section feels calm. The overlay ramps this again, so
+    // speed never jumps.
+    // Detected BPM can lock onto double time, so fold it into a believable
+    // range; how busy the music is (hats, rap, fast drums) carries the "fast" feel.
+    const bpmFold = audioBpm > 0 ? (audioBpm > 150 ? audioBpm / 2 : audioBpm) : 0;
+    const bpmDrive = bpmFold ? clamp01((bpmFold - 65) / 80) * (.4 + audioBeatConfidence * .6) : 0;
+    const busy = clamp01(audioOnsetDensity * 1.6);
+    const tension = clamp01(motionBuild * 1.1 + structureArrangementLift * .4);
+    const chill = clamp01(Math.max(motionDuck, structureQuietHold * .85, structureSwitchDown * .9));
+    let tempoTarget = .08 + bpmDrive * .26 + busy * .22 + tension * .5 + clamp01(lyricWordPace) * .38
+      + motionEnergy * .14 + dropFlash * .7;
+    tempoTarget *= 1 - chill * .62;
+    tempoTarget = Math.max(.05, tempoTarget - motionPull * .22);
+    motionTempo = follow(motionTempo, tempoTarget, tension > .35 ? .4 : .8, chill > .3 ? 1.9 : 1.3, dt);
+
     const sway = Math.sin(tNow * 0.003 * profile.rate) * profile.sway * motionEnergy;
     const shake = Math.sin(tNow * 0.052) * profile.shake * outLevel;
     const expressiveVocal = lyricMotionEmotion * lyricMotionLife * motionVocal;
@@ -462,6 +507,8 @@
       sibilance: motionSibilance,
       word: syncedWordAttack,
       pace: lyricWordPace,
+      tempo: motionTempo * (.75 + profile.rate * .25),
+      pull: Math.min(1, motionPull * 1.5),
       sway,
       shake,
     });
