@@ -294,3 +294,30 @@ body.lyrics-motion:is([data-layout="scroll"], [data-layout="stack"], [data-layou
   scale: calc(1.03 + var(--motion-syllable) * 0.02 + var(--motion-word) * 0.02);
   transition: scale 0.16s ease-out, filter 0.16s ease-out;
 }
+
+/* ---------------------------------------------------------------------
+   Line-by-line styles move IN and OUT, never up and down.
+   Anything that scaled or slid the whole #lines column (Director accents,
+   layout reveals, section stages) pushed the active line off its spot,
+   because the line sits away from the column's centre. For these layouts the
+   column only fades; depth (scale) lives on each line around its own centre.
+   --------------------------------------------------------------------- */
+@keyframes lyricsColumnIn { 0% { opacity: 0; filter: blur(10px); } 100% { opacity: 1; filter: none; } }
+@keyframes lyricsColumnBreath { 0%, 100% { opacity: 1; } 35% { opacity: .9; } }
+@keyframes lyricsLineIn {
+  0% { opacity: 0; filter: blur(5px); scale: .93; }
+  100% { opacity: 1; filter: none; scale: 1; }
+}
+body:is([data-layout="scroll"], [data-layout="stack"], [data-layout="wordstack"], [data-layout="flash"], [data-layout="wordstream"]) {
+  &.director-accent #lines,
+  &[data-director-accent].director-accent #lines,
+  &.director-section-changing #lines { animation: lyricsColumnBreath .5s ease-out both; }
+  &.lyrics-layout-entering #lines,
+  &.lyrics-layout-entering.director-section-changing #lines { animation: lyricsColumnIn .36s ease-out both; }
+  & .line.line-arrive { animation: lyricsLineIn .42s cubic-bezier(.16,.78,.22,1) both; }
+}
+body:is([data-layout="stack"], [data-layout="wordstack"]) .line { transform: scale(.86); }
+body:is([data-layout="stack"], [data-layout="wordstack"]) .line[data-side="current"] { transform: scale(calc(1 + var(--lyrics-pulse, 0) * .028)); }
+@media (prefers-reduced-motion: reduce) {
+  body:is([data-layout="scroll"], [data-layout="stack"], [data-layout="wordstack"], [data-layout="flash"], [data-layout="wordstream"]) #lines { animation: none !important; }
+}
