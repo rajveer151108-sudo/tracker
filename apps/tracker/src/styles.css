@@ -454,6 +454,11 @@ select.field { background: var(--ink-3); }
 .list li.ranked .cover { width: 46px; height: 46px; border-radius: 9px; }
 .list li.ranked .rank { font-stretch: 80%; }
 
+.date-range { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 20px; padding: 18px 0 4px; }
+.date-range label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+.date-range .field { min-width: 170px; color-scheme: dark; }
+.date-range p { padding-bottom: 12px; color: var(--faint); font-size: 13px; }
+
 .activity { margin: 4px 0 28px; }
 .activity-bars { display: flex; align-items: flex-end; gap: 3px; height: 150px; }
 .activity-bars i {
