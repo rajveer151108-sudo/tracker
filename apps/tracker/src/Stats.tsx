@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { bucketPlays } from "./listening";
+import type { Bucket, Grain } from "./listening";
+import { fetchPlayTimes } from "./playTimes";
+import { useTint } from "./useTint";
 
 type Range = "today" | "7d" | "30d" | "180d" | "360d" | "all";
 type Tab = "artists" | "albums" | "songs" | "order";
@@ -33,6 +37,31 @@ function sinceFor(r: Range): Date {
   return new Date(now.getTime() - days * DAY);
 }
 
+const GRAIN: Record<Range, Grain> = { today: "hour", "7d": "day", "30d": "day", "180d": "week", "360d": "week", all: "month" };
+
+function ActivityBars({ buckets, range }: { buckets: Bucket[]; range: Range }) {
+  if (buckets.length < 2) return null;
+  const max = Math.max(1, ...buckets.map((b) => b.count));
+  const peak = buckets.reduce((best, b) => (b.count > best.count ? b : best), buckets[0]);
+  const unit = range === "today" ? "hour" : range === "7d" || range === "30d" ? "day" : range === "all" ? "month" : "week";
+  return (
+    <figure className="activity" aria-label={`Plays per ${unit}`}>
+      <div className="activity-bars" role="img" aria-label={`Plays per ${unit}. Busiest: ${peak.label}, ${peak.count} plays.`}>
+        {buckets.map((b, i) => (
+          <i key={b.start.getTime()} title={`${b.label}: ${b.count} ${b.count === 1 ? "play" : "plays"}`}
+            className={b === peak && peak.count > 0 ? "is-peak" : undefined}
+            style={{ height: `${Math.max(b.count ? 6 : 2, (b.count / max) * 100)}%`, "--i": Math.min(i, 60) } as React.CSSProperties} />
+        ))}
+      </div>
+      <figcaption>
+        <span>{buckets[0].label}</span>
+        <span>Busiest {unit}: <b>{peak.label}</b>, {peak.count.toLocaleString()} plays</span>
+        <span>{buckets[buckets.length - 1].label}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
 function when(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
     month: "short",
@@ -50,6 +79,7 @@ export default function Stats() {
   const [ranked, setRanked] = useState<Ranked[]>([]);
   const [recent, setRecent] = useState<Recent[]>([]);
   const [total, setTotal] = useState<number | null>(null);
+  const [buckets, setBuckets] = useState<Bucket[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,6 +94,9 @@ export default function Stats() {
     setError(null);
     const since = sinceFor(range).toISOString();
     const current = TABS.find((t) => t.id === tab)!;
+    fetchPlayTimes(since)
+      .then((times) => { if (!cancelled) setBuckets(bucketPlays(times, GRAIN[range], range === "all" ? new Date(times[times.length - 1] ?? Date.now()) : sinceFor(range))); })
+      .catch(() => { if (!cancelled) setBuckets([]); });
 
     (async () => {
       try {
@@ -109,6 +142,8 @@ export default function Stats() {
     };
   }, [loggedIn, range, tab]);
 
+  useTint(ranked[0]?.image ?? null);
+
   if (loggedIn === null) return <main className="shell"><p className="muted">Loading…</p></main>;
 
   if (!loggedIn) {
@@ -150,6 +185,8 @@ export default function Stats() {
         <div><span>Period</span><strong>{activeRange.replace("Last ", "")}</strong></div>
       </section>
 
+      <ActivityBars buckets={buckets} range={range} />
+
       {loading && <div className="loading-signal"><i /><span>Loading…</span></div>}
       {error && <p className="error" role="alert">{error}</p>}
 
@@ -159,7 +196,7 @@ export default function Stats() {
         ) : (
           <ol className="list insight-list">
             {ranked.map((r, i) => (
-              <li key={`${r.name}|${r.artist ?? ""}|${i}`} className="ranked">
+              <li key={`${r.name}|${r.artist ?? ""}|${i}`} className="ranked" style={{ "--i": Math.min(i, 24) } as React.CSSProperties}>
                 <div className="fill" style={{ width: `${(r.n / max) * 100}%` }} />
                 <span className="rank">{String(i + 1).padStart(2, "0")}</span>
                 <img src={r.image ?? undefined} alt="" className="cover" />

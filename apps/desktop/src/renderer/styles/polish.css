@@ -1,0 +1,109 @@
+/* =====================================================================
+   Afterglow polish layer. Loaded last.
+   Depth, motion and feel on top of the existing themes. It only uses
+   individual transform properties (scale, translate) so it never fights
+   the transforms the themes already set, and every effect follows
+   prefers-reduced-motion.
+   ===================================================================== */
+:root {
+  --pl-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --pl-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ---- Moving between Home, Lyrics, Vault ---------------------------- */
+body[data-view="home"] #homeScreen,
+body[data-view="vault"] #vaultScreen { animation: plViewIn 0.6s var(--pl-out) backwards; }
+body[data-view="lyrics"] #stage { animation: plStageIn 0.8s var(--pl-out) backwards; }
+@keyframes plViewIn {
+  from { opacity: 0; scale: 0.982; translate: 0 14px; }
+}
+@keyframes plStageIn {
+  from { opacity: 0; scale: 1.025; }
+}
+
+/* ---- Press and hover: everything answers the pointer --------------- */
+:where(button, .homeSong, .homeCollection, .homeCdAlbumCard) {
+  transition: scale 0.22s var(--pl-spring), translate 0.35s var(--pl-out);
+}
+:where(button, .homeSong, .homeCollection):active:not(:disabled) { scale: 0.965; }
+.homeCollection:hover { translate: 0 -4px; }
+.homeSong:hover { translate: 3px 0; }
+.homeSong:active, .homeCollection:active { translate: 0 0; }
+#playpause:hover { scale: 1.07; }
+#playpause:active { scale: 0.94; }
+#previous:hover, #next:hover { scale: 1.12; }
+#previous:active { translate: -2px 0; }
+#next:active { translate: 2px 0; }
+
+/* ---- Focus is always visible and uses the album colour ------------- */
+:focus-visible { outline: 2px solid rgba(var(--glow), 0.95); outline-offset: 3px; }
+:focus:not(:focus-visible) { outline: none; }
+::selection { background: rgba(var(--glow), 0.38); }
+
+/* ---- Header: the cover is a lit object, the switcher is glass ------ */
+#cover { box-shadow: 0 14px 36px -8px rgba(var(--glow), 0.55), 0 0 0 1px rgba(255, 255, 255, 0.14); transition: box-shadow 0.8s ease, scale 0.4s var(--pl-spring); }
+#cover:hover { scale: 1.05; }
+#viewNav {
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.14) inset;
+}
+#title { letter-spacing: -0.02em; }
+
+/* The active-view highlight glides between buttons (see nav-thumb.js). */
+.viewNav.has-thumb { position: relative; }
+.viewNav.has-thumb .wbtn { position: relative; z-index: 1; }
+.viewNav.has-thumb .navbtn.active,
+body:has(#trackerPanel.open) .viewNav.has-thumb #trackerBtn { background: transparent; box-shadow: none; }
+.navThumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  border-radius: 999px;
+  background: rgba(var(--glow), 0.32);
+  box-shadow: inset 0 0 0 1px rgba(var(--glow), 0.45), 0 0 22px rgba(var(--glow), 0.28);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 0.55s var(--pl-spring), width 0.4s var(--pl-out), height 0.4s var(--pl-out), opacity 0.2s ease, background 0.8s ease;
+}
+body.immersive .navThumb { display: none; }
+
+/* ---- Playback bar --------------------------------------------------- */
+#playpause { box-shadow: 0 16px 44px -10px rgba(var(--glow), 0.8), 0 0 0 7px rgba(255, 255, 255, 0.07); }
+#playpause:hover { box-shadow: 0 18px 50px -8px rgba(var(--glow), 0.95), 0 0 0 10px rgba(255, 255, 255, 0.1); }
+/* The shortcut hint stays out of the way until you reach for it. */
+#hint { opacity: 0.3; transition: opacity 0.5s ease; }
+footer:hover #hint, #hint:hover { opacity: 0.85; }
+
+/* ---- Scrollbars: thin, quiet, and consistent ------------------------ */
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
+
+/* ---- Switches in Settings feel physical ---------------------------- */
+#settings .switch span { transition: background 0.3s var(--pl-out), box-shadow 0.4s ease; }
+#settings .switch span::after { transition: transform 0.4s var(--pl-spring), width 0.18s ease; }
+#settings .switch:active span::after { width: 27px; }
+#settings .switch input:checked:active + span::after { transform: translateX(13px); }
+#settings .switch input:checked + span { box-shadow: 0 0 20px -4px rgba(var(--glow), 0.85); }
+
+/* ---- Vinyl: the "up next" tape sits above the cards, not on them --- */
+body[data-home-mode="vinyl"] .homeCdAlbumStack:before { top: 22px; left: 14px; z-index: 12; }
+
+/* ---- A touch of film grain so large gradients never band ----------- */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-view] #homeScreen, body[data-view] #vaultScreen, body[data-view] #stage { animation: none; }
+  :where(button, .homeSong, .homeCollection, .homeCdAlbumCard) { transition: none; }
+  .navThumb { transition: none; }
+  .homeCollection:hover, .homeSong:hover { translate: 0 0; }
+}
