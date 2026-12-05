@@ -275,3 +275,22 @@ body.director-section-changing #viewTransitionGlow { animation-duration: 0.5s; }
 @media (prefers-reduced-motion: reduce) {
   body.lyrics-layout-entering #lines, body.lyrics-layout-entering.director-section-changing #lines { animation: none; }
 }
+
+/* ---------------------------------------------------------------------
+   Line-by-line styles stay level.
+   The sung word used to be scaled twice (transform 1.08 and then the dance
+   scale 1.08+, growing with every syllable): up to ~30% bigger, snapping up
+   and down along the row. Line-reading layouts now take one small, smooth
+   swell, and Word stack joins the "never hop" list with Scroll and Stack.
+   --------------------------------------------------------------------- */
+body.lyrics-motion:is([data-layout="scroll"], [data-layout="stack"], [data-layout="wordstack"]) .line.active {
+  translate: 0 0;
+  rotate: 0deg;
+  scale: calc(1 + var(--motion-energy) * 0.012 + var(--motion-drop) * 0.028);
+}
+body.lyrics-motion:is([data-layout="scroll"], [data-layout="stack"], [data-layout="wordstack"], [data-layout="flash"], [data-layout="wordstream"]) .line.active .w.cur {
+  translate: 0 0;
+  transform: none;
+  scale: calc(1.03 + var(--motion-syllable) * 0.02 + var(--motion-word) * 0.02);
+  transition: scale 0.16s ease-out, filter 0.16s ease-out;
+}

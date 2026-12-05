@@ -349,6 +349,13 @@
           root.style.setProperty("--word-step-ms", Math.round(Math.max(min, Math.min(max, gap * factor))) + "ms");
           root.style.setProperty("--word-attack-ms", Math.round(Math.max(55, Math.min(110, gap * 320))) + "ms");
         }
+        if (idx >= 0 && (layout === "scroll" || layout === "stack" || layout === "wordstack")) {
+          // Scroll to the next line well before it is sung, so fast verses settle instead of
+          // constantly chasing the next line.
+          const lineGap = (lines[idx + 1]?.t ?? lines[idx].t + 4) - lines[idx].t;
+          const genreMs = feel && feel.lines ? feel.lines : 550;
+          root.style.setProperty("--lines-ms", Math.round(Math.max(240, Math.min(genreMs, lineGap * 600))) + "ms");
+        }
         const stackLayout = layout === "stack" || layout === "wordstack";
         const stackLines = Math.max(2, Math.min(6, Number(settings.lyricsHistoryLines) || 4));
         const buildStack = layout === "buildstack";
