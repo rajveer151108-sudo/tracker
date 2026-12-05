@@ -123,7 +123,10 @@ function updateVisualAutomationStatus() {
 }
 
 function applyVisualPatch(patch, source, name, { badge = true } = {}) {
-  const visual = window.VisualScenes.filterVisualPatch(patch, directorLockedVisualKeys);
+  let visual = window.VisualScenes.filterVisualPatch(patch, directorLockedVisualKeys);
+  if (String(source).startsWith("director")) {
+    visual = window.VisualScenes.softenBackdropOpacity(visual, userVisualBaseline?.backdropOpacity);
+  }
   if (!Object.keys(visual).length) return;
   pendingVisualPatch = { visual, source };
   // Impact cues are intentionally partial (usually light only). Merge them

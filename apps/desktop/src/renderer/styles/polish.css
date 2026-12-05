@@ -147,3 +147,9 @@ body.immersive.awake header #meta { pointer-events: auto; }
   );
   transition: opacity 0.22s ease-out;
 }
+
+/* Backdrop brightness never snaps. Opacity changes (Director scenes, the slider,
+   switching to a black backdrop) glide, so a dim backdrop can't flash bright. */
+#backdrop { transition: opacity 0.9s cubic-bezier(0.22, 0.61, 0.36, 1); }
+.blackBackdrop { transition-duration: 0.9s; }
+@media (prefers-reduced-motion: reduce) { #backdrop, .blackBackdrop { transition-duration: 0.01s; } }
