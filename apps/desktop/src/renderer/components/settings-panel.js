@@ -100,8 +100,10 @@
     { type: "heading", label: "Background" },
     { key: "backdrop", label: "Show background", type: "toggle" },
     { key: "backdropStyle", label: "Style", type: "choice",
-      hint: "Canvas uses Spotify's looping visual when available. Custom uses your own picture. Blackout removes every background light.",
-      options: [["blur", "Blurred"], ["album", "Album tour"], ["canvas", "Canvas"], ["custom", "My picture"], ["black", "Blackout"]] },
+      hint: "Canvas uses Spotify's looping visual when available. Liquid melt, Halo ring and Warp drive are live backgrounds that move with the music. Custom uses your own picture. Blackout removes every background light.",
+      options: [["blur", "Blurred"], ["album", "Album tour"], ["canvas", "Canvas"], ["liquid", "Liquid melt"], ["halo", "Halo ring"], ["warp", "Warp drive"], ["custom", "My picture"], ["black", "Blackout"]] },
+    { key: "backdropLive", label: "Live background intensity", type: "range", min: 0, max: 100, step: 1, unit: "%",
+      hint: "How strongly Liquid melt, Halo ring and Warp drive move and glow. Lower is calmer; the other background styles ignore it." },
     { type: "button", label: "Custom lyrics background", hint: "Imports a private local copy of your picture and keeps it behind every song until you change it.",
       button: "Choose picture", action: () => chooseLyricsCustomBackground() },
     { type: "button", label: "Clear custom background", hint: "Returns Custom mode to the normal blurred artwork background.",
@@ -410,6 +412,7 @@
     document.body.dataset.backdropStyle = settings.backdrop ? backdropStyle : "off";
     backdrop.style.display = settings.backdrop ? "" : "none";
     root.style.setProperty("--bdop", backdropStyle === "black" ? "1" : String((settings.backdropOpacity == null ? 60 : settings.backdropOpacity) / 100));
+    root.style.setProperty("--live-bd", String((settings.backdropLive == null ? 70 : settings.backdropLive) / 100));
     root.style.setProperty("--bg-dance", String((settings.backdropDance == null ? 60 : settings.backdropDance) / 100));
     const wantedBackdropKey = settings.backdropStyle + ":" + (settings.backdropTourFocus || "smart") + ":" + (settings.lyricsCustomBackground || "");
     if (settings.backdrop && backdropStyle === "black" && (!backdrop.children.length || backdropKey !== wantedBackdropKey)) setBackdrop("", lastBackdropTrackUri);

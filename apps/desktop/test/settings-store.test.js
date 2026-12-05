@@ -260,3 +260,22 @@ test("new readability and transition settings only accept known values", () => {
     fs.rmSync(userData, { recursive: true, force: true });
   }
 });
+
+test("live backgrounds persist and their intensity is clamped", () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-settings-"));
+  try {
+    const store = createSettingsStore({ getPath: () => userData });
+    assert.equal(store.load().backdropLive, 70);
+    for (const style of ["liquid", "halo", "warp"]) {
+      store.update({ backdropStyle: style });
+      assert.equal(store.get().backdropStyle, style);
+    }
+    store.update({ backdropLive: 400 });
+    assert.equal(store.get().backdropLive, 100);
+    store.update({ backdropLive: -5 });
+    assert.equal(store.get().backdropLive, 0);
+    assert.equal(createSettingsStore({ getPath: () => userData }).load().backdropStyle, "warp");
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});

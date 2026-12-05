@@ -134,6 +134,12 @@
     } else if (settings.backdropStyle === "album" || settings.backdropStyle === "canvas") {
       albumLayer = makeAlbumLayer(url, wrap);
       if (settings.backdropStyle === "canvas") wrap.classList.add("canvasFallback");
+    } else if (settings.backdropStyle === "liquid" || settings.backdropStyle === "halo" || settings.backdropStyle === "warp") {
+      wrap.classList.add("liveBd", "live-" + settings.backdropStyle);
+      const base = document.createElement("div");
+      base.className = "bd liveBase"; base.style.backgroundImage = u;
+      wrap.appendChild(base);
+      if (window.BackdropLive) window.BackdropLive.mount(wrap, settings.backdropStyle, url);
     } else {
       const blur = document.createElement("div");
       blur.className = "bd"; blur.style.backgroundImage = u;
