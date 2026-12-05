@@ -153,3 +153,57 @@ body.immersive.awake header #meta { pointer-events: auto; }
 #backdrop { transition: opacity 0.9s cubic-bezier(0.22, 0.61, 0.36, 1); }
 .blackBackdrop { transition-duration: 0.9s; }
 @media (prefers-reduced-motion: reduce) { #backdrop, .blackBackdrop { transition-duration: 0.01s; } }
+
+/* ---------------------------------------------------------------------
+   Director accents scale with the user's Background opacity.
+   The stock keyframes hard-coded opacity: 1 on #backdrop and near-1 on the
+   glow and white wash, so a dim background snapped to full brightness on
+   every drop or section change. These replacements start from, and swing
+   around, the opacity the person chose.
+   --------------------------------------------------------------------- */
+:root {
+  --pl-swing: calc(0.3 + var(--bdop, 0.6) * 0.7);
+  --pl-wash: clamp(0.25, calc(var(--bdop, 0.6) * 1.4), 1);
+}
+@keyframes directorBackdropShift {
+  0%, 100% { opacity: var(--bdop, 0.6); scale: 1; }
+  38% { opacity: calc(var(--bdop, 0.6) * 0.9); scale: 1.012; }
+}
+@keyframes directorStructureAccent {
+  0%, 100% { opacity: var(--bdop, 0.6); scale: 1; }
+  38% { opacity: calc(var(--bdop, 0.6) * 0.93); scale: 1.018; }
+}
+@keyframes directorDropAccentBackdrop {
+  0%, 100% { opacity: var(--bdop, 0.6); scale: 1; }
+  16% { opacity: calc(var(--bdop, 0.6) * 0.96); scale: 1.018; }
+  52% { opacity: calc(var(--bdop, 0.6) * 0.98); scale: 1.008; }
+}
+@keyframes directorSectionGlow {
+  0% { opacity: 0.4; transform: scale(0.985); }
+  32% { opacity: calc(0.4 + 0.5 * var(--pl-swing)); transform: scale(1.018); }
+  100% { transform: none; }
+}
+@keyframes directorAccentGlow {
+  0%, 100% { opacity: 0.44; transform: scale(1); }
+  30% { opacity: calc(0.44 + 0.42 * var(--pl-swing)); transform: scale(1.018); }
+}
+@keyframes directorDropAccentGlow {
+  0%, 100% { opacity: 0.42; transform: scale(1); }
+  13% { opacity: calc(0.42 + 0.5 * var(--pl-swing)); transform: scale(1.048); }
+  42% { opacity: calc(0.42 + 0.34 * var(--pl-swing)); transform: scale(1.016); }
+}
+@keyframes directorColourBloom {
+  0% { opacity: 0.4; transform: scale(0.97); }
+  32% { opacity: calc(0.4 + 0.5 * var(--pl-swing)); transform: scale(1.035); }
+  100% { transform: none; }
+}
+@keyframes directorSectionWash {
+  0%, 100% { opacity: 0; transform: scale(0.7); }
+  36% { opacity: calc(0.62 * var(--pl-wash)); transform: scale(1.08); }
+}
+@keyframes directorDropAccentWash {
+  0% { opacity: 0; transform: scale(0.5); }
+  14% { opacity: calc(0.94 * var(--pl-wash)); transform: scale(0.88); }
+  48% { opacity: calc(0.46 * var(--pl-wash)); transform: scale(1.06); }
+  100% { opacity: 0; transform: scale(1.24); }
+}
