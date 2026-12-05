@@ -111,24 +111,22 @@
   }
   let constellationGeom = null, constellationLineKey = "";
   function updateConstellationLine(progress) {
-    const active = $("constellationActive"), spark = $("constellationSpark");
-    if (!active || !spark) return;
+    const active = $("constellationActive");
+    if (!active) return;
     const g = constellationGeom;
     if (!g || g.length < 2) {
-      if (constellationLineKey !== "off") { constellationLineKey = "off"; active.style.opacity = "0"; spark.style.opacity = "0"; }
+      if (constellationLineKey !== "off") { constellationLineKey = "off"; active.style.opacity = "0"; }
       return;
     }
     const a = g[g.length - 2], b = g[g.length - 1];
     const p = Math.max(0, Math.min(1, progress));
     const x = a[0] + (b[0] - a[0]) * p, y = a[1] + (b[1] - a[1]) * p;
-    const key = g.length + ":" + Math.round(p * 300) + ":" + a[0] + ":" + b[0];
+    const key = g.length + ":" + Math.round(p * 600) + ":" + a[0] + ":" + b[0];
     if (key === constellationLineKey) return;
     constellationLineKey = key;
     active.setAttribute("x1", a[0].toFixed(1)); active.setAttribute("y1", a[1].toFixed(1));
     active.setAttribute("x2", x.toFixed(1)); active.setAttribute("y2", y.toFixed(1));
     active.style.opacity = p > 0 ? "1" : "0";
-    spark.setAttribute("cx", x.toFixed(1)); spark.setAttribute("cy", y.toFixed(1));
-    spark.style.opacity = p <= 0 ? "0" : String(Math.max(0, Math.min(1, (1 - p) / .1)).toFixed(2));
   }
   let creativeLayoutState = { layout: "", index: -1, rows: null };
   function updateCreativeLayout(idx, force = false) {
@@ -400,7 +398,14 @@
         // the line "finishes" a little before the next one starts so it reads as sung
         const span = Math.max(0.4, Math.min(end - start, 8) * 0.9);
         const p = clamp01((lyricT - start) / span);
-        if ((document.body.dataset.layout || settings.lyricsLayout) === "constellation") updateConstellationLine(p);
+        if ((document.body.dataset.layout || settings.lyricsLayout) === "constellation") {
+          // The route has to arrive at the star while the word is still being sung, so
+          // it fills over the word's real length (never a fixed minimum) and rests
+          // on the star for the last stretch.
+          const wordEnd = Number(lines[idx].end);
+          const sungFor = Math.max(.05, Math.min(8, (Number.isFinite(wordEnd) && wordEnd > start ? Math.min(wordEnd, end) : end) - start));
+          updateConstellationLine(clamp01((lyricT - start) / (sungFor * .8)));
+        }
         const buildStack = (document.body.dataset.layout || settings.lyricsLayout) === "buildstack";
         const mode = buildStack ? "word" : (document.body.dataset.hl || settings.lyricsHighlight);
 

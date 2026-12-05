@@ -233,7 +233,6 @@ body.immersive.awake header #meta { pointer-events: auto; }
 #constellationMap #constellationActive { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke;
   filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 9px rgba(var(--glow), 0.85)); opacity: 0;
   stroke-opacity: calc(0.86 + var(--sync-pulse, 0) * 0.14); }
-#constellationMap #constellationSpark { fill: #fff; opacity: 0; filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px rgba(var(--glow), 1)); }
 #constellationMap .constellation-star { opacity: 0.88; stroke-linejoin: round; }
 #constellationMap .constellation-star.current { animation: none; opacity: 1; scale: calc(1.08 + var(--sync-pulse, 0) * 0.28);
   transition: scale 0.12s ease-out; }
