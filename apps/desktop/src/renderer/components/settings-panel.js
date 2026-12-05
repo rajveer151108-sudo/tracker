@@ -111,6 +111,8 @@
       options: [["smart", "Smart artwork"], ["center", "Center stage"], ["corners", "Classic corners"]] },
     { key: "backdropTourZoom", label: "Tour zoom", type: "range", min: 20, max: 140, step: 10, unit: "%" },
     { key: "backdropOpacity", label: "Opacity", type: "range", min: 0, max: 100, step: 5, unit: "%" },
+    { key: "backdropDance", label: "Background dance", type: "range", min: 0, max: 100, step: 5, unit: "%",
+      hint: "How much the background breathes with the beat. It always stays relative to your Opacity, so a dim background pulses gently instead of flashing. 0% keeps it still; needs Glow dance on." },
 
     { type: "heading", label: "Screen glow" },
     { key: "glow", label: "Screen glow", hint: "Lights the edges of your screen", type: "toggle" },
@@ -408,6 +410,7 @@
     document.body.dataset.backdropStyle = settings.backdrop ? backdropStyle : "off";
     backdrop.style.display = settings.backdrop ? "" : "none";
     root.style.setProperty("--bdop", backdropStyle === "black" ? "1" : String((settings.backdropOpacity == null ? 60 : settings.backdropOpacity) / 100));
+    root.style.setProperty("--bg-dance", String((settings.backdropDance == null ? 40 : settings.backdropDance) / 100));
     const wantedBackdropKey = settings.backdropStyle + ":" + (settings.backdropTourFocus || "smart") + ":" + (settings.lyricsCustomBackground || "");
     if (settings.backdrop && backdropStyle === "black" && (!backdrop.children.length || backdropKey !== wantedBackdropKey)) setBackdrop("", lastBackdropTrackUri);
     else if (settings.backdrop && backdropStyle === "custom" && (!backdrop.children.length || backdropKey !== wantedBackdropKey)) setBackdrop(settings.lyricsCustomBackground || lastArtwork || "", lastBackdropTrackUri);

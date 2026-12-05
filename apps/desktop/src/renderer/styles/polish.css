@@ -150,9 +150,17 @@ body.immersive.awake header #meta { pointer-events: auto; }
 
 /* Backdrop brightness never snaps. Opacity changes (Director scenes, the slider,
    switching to a black backdrop) glide, so a dim backdrop can't flash bright. */
-#backdrop { transition: opacity 0.9s cubic-bezier(0.22, 0.61, 0.36, 1); }
+/* The background breathes with the beat, but always as a fraction of the opacity the
+   person chose (so 15% never lunges toward 100%), capped, and eased so it reads as
+   breathing and not as a light switching on and off. */
+#backdrop {
+  --bg-beat: calc(var(--glow-motion-impact, 0) * 0.16 + var(--glow-motion-drop, 0) * 0.2 + var(--glow-motion-energy, 0) * 0.1 + var(--glow-motion-build, 0) * 0.08 - var(--glow-motion-duck, 0) * 0.14);
+  opacity: clamp(calc(var(--bdop, 0.6) * 0.82), calc(var(--bdop, 0.6) * (1 + var(--bg-dance, 0.4) * var(--bg-beat))), min(1, calc(var(--bdop, 0.6) * 1.28)));
+  scale: calc(1 + var(--bg-dance, 0.4) * (var(--glow-motion-impact, 0) * 0.008 + var(--glow-motion-drop, 0) * 0.014));
+  transition: opacity 0.3s ease-out, scale 0.3s ease-out;
+}
 .blackBackdrop { transition-duration: 0.9s; }
-@media (prefers-reduced-motion: reduce) { #backdrop, .blackBackdrop { transition-duration: 0.01s; } }
+@media (prefers-reduced-motion: reduce) { #backdrop { opacity: var(--bdop, 0.6); scale: 1; } .blackBackdrop { transition-duration: 0.01s; } }
 
 /* ---------------------------------------------------------------------
    Director accents scale with the user's Background opacity.
