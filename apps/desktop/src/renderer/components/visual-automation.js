@@ -240,7 +240,7 @@ function playDirectorSectionTransition(section) {
   void document.body.offsetWidth;
   document.body.classList.add("director-section-changing");
   clearTimeout(visualSectionTimer);
-  visualSectionTimer = setTimeout(() => document.body.classList.remove("director-section-changing"), 760);
+  visualSectionTimer = setTimeout(() => document.body.classList.remove("director-section-changing"), 520);
 }
 
 function playDirectorAccent(kind = "beat") {
@@ -338,7 +338,7 @@ function applyDirectorBaseScene(state, scene, signature = JSON.stringify(scene))
   Object.keys(state.sectionSignal).forEach((key) => { state.sectionSignal[key] = 0; });
   if (scene.visual?.lyricsLayout && scene.visual.lyricsLayout !== settings.lyricsLayout) {
     state.lastLayoutChangeAt = nowMs;
-    state.layoutTransitionUntil = state.lastLayoutChangeAt + 900;
+    state.layoutTransitionUntil = state.lastLayoutChangeAt + 560;
     clearTimeout(visualSectionTimer);
     clearTimeout(visualAccentTimer);
     document.body.classList.remove("director-section-changing", "director-accent");
@@ -548,7 +548,7 @@ function commitDirectorSection(state, section, decision, nowMs) {
     : scene.name;
   if (layoutChanged) {
     state.lastLayoutChangeAt = nowMs;
-    state.layoutTransitionUntil = nowMs + 900;
+    state.layoutTransitionUntil = nowMs + 560;
     clearTimeout(visualSectionTimer);
     clearTimeout(visualAccentTimer);
     document.body.dataset.directorSection = section || "steady";
@@ -608,7 +608,7 @@ function commitDirectorCadence(state, nowMs) {
   state.nextCadenceAt = nowMs + window.VisualScenes.directorCadenceDelay(state.cadenceIndex, false);
   if (layoutChanged) {
     state.lastLayoutChangeAt = nowMs;
-    state.layoutTransitionUntil = nowMs + 900;
+    state.layoutTransitionUntil = nowMs + 560;
     clearTimeout(visualSectionTimer);
     clearTimeout(visualAccentTimer);
     document.body.dataset.directorSection = "steady";

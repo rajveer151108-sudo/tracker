@@ -237,3 +237,41 @@ body.immersive.awake header #meta { pointer-events: auto; }
 #constellationMap .constellation-star.current { animation: none; opacity: 1; scale: calc(1.08 + var(--sync-pulse, 0) * 0.28);
   transition: scale 0.12s ease-out; }
 @media (prefers-reduced-motion: reduce) { #constellationMap .constellation-star.current { scale: 1.1; } }
+
+/* ---------------------------------------------------------------------
+   Lyric style changes (Director and manual): one short, clean fade.
+   Before, the layout reveal (0.82s) was replaced by the Director's own dip
+   animation on the same element, a ghost of one old line hung around for
+   0.7s, and two washes overlapped. Now: the old line leaves quickly, the
+   new layout fades up, nothing fights for the same property.
+   --------------------------------------------------------------------- */
+@keyframes lyricSnapshotOut {
+  0% { opacity: 1; filter: none; transform: none; }
+  100% { opacity: 0; filter: blur(4px); transform: translateY(-5px) scale(0.992); }
+}
+@keyframes lyricLayoutReveal {
+  0% { opacity: 0; filter: blur(5px); transform: translateY(7px) scale(0.995); }
+  100% { opacity: 1; filter: blur(0); transform: none; }
+}
+@keyframes lyricLayoutWash {
+  0%, 100% { opacity: 0; transform: scale(0.85); }
+  40% { opacity: calc(0.14 * var(--pl-wash, 0.6)); transform: scale(1.03); }
+}
+@keyframes directorSectionStage {
+  0%, 100% { opacity: 1; scale: 1; }
+  40% { opacity: 0.82; scale: 0.994; }
+}
+#lyricTransitionLayer.active { animation-duration: 0.24s; animation-timing-function: ease-out; }
+body.lyrics-layout-entering #lines,
+body.lyrics-layout-entering.director-section-changing #lines {
+  animation: lyricLayoutReveal 0.36s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+}
+body.lyrics-layout-entering #viewTransitionGlow,
+body.lyrics-layout-entering.director-section-changing #viewTransitionGlow {
+  animation: lyricLayoutWash 0.5s ease-out both;
+}
+body.director-section-changing #lines { animation-duration: 0.45s; }
+body.director-section-changing #viewTransitionGlow { animation-duration: 0.5s; }
+@media (prefers-reduced-motion: reduce) {
+  body.lyrics-layout-entering #lines, body.lyrics-layout-entering.director-section-changing #lines { animation: none; }
+}

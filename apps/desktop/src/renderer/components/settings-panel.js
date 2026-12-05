@@ -387,10 +387,10 @@
         if (transition !== lyricsLayoutTransition) return;
         document.body.classList.remove("lyrics-layout-switching");
         document.body.classList.add("lyrics-layout-entering");
-        if (typeof clearLyricTransitionFrame === "function") clearLyricTransitionFrame();
+        if (typeof clearLyricTransitionFrame === "function") clearLyricTransitionFrame(420);
         setTimeout(() => {
           if (transition === lyricsLayoutTransition) document.body.classList.remove("lyrics-layout-entering");
-        }, 820);
+        }, 480);
       });
     }
     activeIdx = -2;                   // re-measure and re-centre the current line after a layout change
