@@ -111,3 +111,25 @@ body::after {
 /* ---- Settings: long option lists wrap instead of squeezing their label ---- */
 #settings .row > div:first-child { flex: 1 1 240px; }
 #settings .row > .seg { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; max-width: min(520px, 62%); gap: 2px; }
+
+/* ---- Full screen: the invisible header strip must not swallow clicks ---- */
+body.immersive.awake header { pointer-events: none; }
+body.immersive.awake header #headerActions,
+body.immersive.awake header #meta { pointer-events: auto; }
+
+/* ---- Vinyl and CD keep all three columns on laptop-sized windows ---------
+   Without this the Vinyl turntable was cropped by the right panel, and the
+   CD player dropped its Music browser entirely below 1200px wide. */
+@media (min-width: 1101px) and (max-width: 1320px) {
+  body[data-home-mode="vinyl"] .homeLayout { grid-template-columns: minmax(220px, 22%) minmax(0, 1fr) minmax(230px, 20%); }
+  body[data-home-mode="cd"] .homeLayout { grid-template-columns: minmax(210px, 22%) minmax(0, 1fr) minmax(210px, 20%); }
+  body[data-home-mode="cd"] .homeCollections { display: block; }
+}
+
+/* Short windows: the Vinyl turntable gives up some height so its control bar stays visible. */
+@media (max-height: 860px) {
+  body[data-home-mode="vinyl"] .homeCdDeck { grid-template-rows: minmax(190px, 1fr) 92px 54px; gap: 10px; padding: 12px; }
+}
+@media (max-height: 790px) {
+  body[data-home-mode="vinyl"] .homeCdDeck { grid-template-rows: minmax(140px, 1fr) 74px 50px; gap: 8px; padding: 10px; }
+}
