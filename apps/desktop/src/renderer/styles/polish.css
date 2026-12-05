@@ -107,3 +107,7 @@ body::after {
   .navThumb { transition: none; }
   .homeCollection:hover, .homeSong:hover { translate: 0 0; }
 }
+
+/* ---- Settings: long option lists wrap instead of squeezing their label ---- */
+#settings .row > div:first-child { flex: 1 1 240px; }
+#settings .row > .seg { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; max-width: min(520px, 62%); gap: 2px; }
