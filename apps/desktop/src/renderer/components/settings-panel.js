@@ -410,7 +410,7 @@
     document.body.dataset.backdropStyle = settings.backdrop ? backdropStyle : "off";
     backdrop.style.display = settings.backdrop ? "" : "none";
     root.style.setProperty("--bdop", backdropStyle === "black" ? "1" : String((settings.backdropOpacity == null ? 60 : settings.backdropOpacity) / 100));
-    root.style.setProperty("--bg-dance", String((settings.backdropDance == null ? 40 : settings.backdropDance) / 100));
+    root.style.setProperty("--bg-dance", String((settings.backdropDance == null ? 60 : settings.backdropDance) / 100));
     const wantedBackdropKey = settings.backdropStyle + ":" + (settings.backdropTourFocus || "smart") + ":" + (settings.lyricsCustomBackground || "");
     if (settings.backdrop && backdropStyle === "black" && (!backdrop.children.length || backdropKey !== wantedBackdropKey)) setBackdrop("", lastBackdropTrackUri);
     else if (settings.backdrop && backdropStyle === "custom" && (!backdrop.children.length || backdropKey !== wantedBackdropKey)) setBackdrop(settings.lyricsCustomBackground || lastArtwork || "", lastBackdropTrackUri);

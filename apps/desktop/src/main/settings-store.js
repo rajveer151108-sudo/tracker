@@ -42,7 +42,7 @@ const DEFAULTS = {
   backdropTourFocus: "smart",
   backdropTourZoom: 65,
   backdropOpacity: 60,
-  backdropDance: 40,
+  backdropDance: 60,
   glow: true,
   glowStyle: "steady",
   glowScope: "everywhere",

@@ -150,14 +150,14 @@ body.immersive.awake header #meta { pointer-events: auto; }
 
 /* Backdrop brightness never snaps. Opacity changes (Director scenes, the slider,
    switching to a black backdrop) glide, so a dim backdrop can't flash bright. */
-/* The background breathes with the beat, but always as a fraction of the opacity the
-   person chose (so 15% never lunges toward 100%), capped, and eased so it reads as
-   breathing and not as a light switching on and off. */
+/* The background breathes with the beat AND the sung words (--sync-pulse / --sync-flow,
+   computed per frame), always as a fraction of the opacity the person chose, capped, and
+   eased so it reads as breathing and not as a light switching on and off. */
 #backdrop {
-  --bg-beat: calc(var(--glow-motion-impact, 0) * 0.16 + var(--glow-motion-drop, 0) * 0.2 + var(--glow-motion-energy, 0) * 0.1 + var(--glow-motion-build, 0) * 0.08 - var(--glow-motion-duck, 0) * 0.14);
-  opacity: clamp(calc(var(--bdop, 0.6) * 0.82), calc(var(--bdop, 0.6) * (1 + var(--bg-dance, 0.4) * var(--bg-beat))), min(1, calc(var(--bdop, 0.6) * 1.28)));
-  scale: calc(1 + var(--bg-dance, 0.4) * (var(--glow-motion-impact, 0) * 0.008 + var(--glow-motion-drop, 0) * 0.014));
-  transition: opacity 0.3s ease-out, scale 0.3s ease-out;
+  --bg-beat: calc(var(--sync-pulse, 0) * 0.5 + var(--sync-flow, 0) * 0.2 + var(--glow-motion-drop, 0) * 0.2 - var(--glow-motion-duck, 0) * 0.18);
+  opacity: clamp(calc(var(--bdop, 0.6) * 0.7), calc(var(--bdop, 0.6) * (1 + var(--bg-dance, 0.6) * var(--bg-beat) * 1.3)), min(1, calc(var(--bdop, 0.6) * 1.75)));
+  scale: calc(1 + var(--bg-dance, 0.6) * var(--sync-pulse, 0) * 0.018);
+  transition: opacity 0.18s ease-out, scale 0.24s ease-out;
 }
 .blackBackdrop { transition-duration: 0.9s; }
 @media (prefers-reduced-motion: reduce) { #backdrop { opacity: var(--bdop, 0.6); scale: 1; } .blackBackdrop { transition-duration: 0.01s; } }
@@ -215,3 +215,26 @@ body.immersive.awake header #meta { pointer-events: auto; }
   48% { opacity: calc(0.46 * var(--pl-wash)); transform: scale(1.06); }
   100% { opacity: 0; transform: scale(1.24); }
 }
+
+/* ---------------------------------------------------------------------
+   Beat + lyric sync for the other effects
+   --------------------------------------------------------------------- */
+#glow {
+  opacity: clamp(0.24, calc(0.4 + (var(--glow-motion-impact) * 0.08 + var(--glow-motion-energy) * 0.1 + var(--glow-motion-build) * 0.1 + var(--glow-motion-drop) * 0.16 - var(--glow-motion-duck) * 0.16 + var(--glow-motion-lift) * 0.06 + var(--sync-pulse, 0) * 0.14 + var(--sync-flow, 0) * 0.06) * var(--glow-swing)), 0.84);
+}
+.line.active .w {
+  filter: brightness(calc(1 + var(--motion-lift) * var(--word-life) * 0.3 + var(--motion-build) * 0.18 + var(--motion-drop) * 0.7 + var(--motion-emotion) * 0.45 - var(--motion-duck) * 0.3 + var(--sync-pulse, 0) * 0.1))
+          drop-shadow(0 0 calc(10px + var(--lyrics-pulse, 0) * 8px + var(--motion-energy) * 14px + var(--motion-drop) * 28px + var(--motion-emotion) * 18px + var(--sync-pulse, 0) * 8px) rgba(var(--glow), 0.85));
+}
+
+/* Constellation: the route lights word by word, with soft four-point stars. */
+#constellationMap #constellationLit { stroke: rgba(var(--glow), 0.85); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px rgba(var(--glow), 0.6)); }
+#constellationMap #constellationActive { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 9px rgba(var(--glow), 0.85)); opacity: 0;
+  stroke-opacity: calc(0.86 + var(--sync-pulse, 0) * 0.14); }
+#constellationMap #constellationSpark { fill: #fff; opacity: 0; filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px rgba(var(--glow), 1)); }
+#constellationMap .constellation-star { opacity: 0.88; stroke-linejoin: round; }
+#constellationMap .constellation-star.current { animation: none; opacity: 1; scale: calc(1.08 + var(--sync-pulse, 0) * 0.28);
+  transition: scale 0.12s ease-out; }
+@media (prefers-reduced-motion: reduce) { #constellationMap .constellation-star.current { scale: 1.1; } }

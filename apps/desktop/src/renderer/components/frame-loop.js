@@ -89,6 +89,47 @@
     }
     return "M" + vertices.join(" L") + " Z";
   }
+  // Four-point star with softly curved sides and slightly rounded tips.
+  function star4Path(cx, cy, outer) {
+    const R = outer, pull = R * .09, half = R * .026, waist = R * .02;
+    const at = (angle, radius, side = 0) => {
+      const ux = Math.cos(angle), uy = Math.sin(angle);
+      return [cx + ux * radius - uy * side, cy + uy * radius + ux * side];
+    };
+    const fmt = (point) => point[0].toFixed(2) + "," + point[1].toFixed(2);
+    let d = "";
+    for (let k = 0; k < 4; k++) {
+      const a = -Math.PI / 2 + k * Math.PI / 2;
+      const next = a + Math.PI / 2;
+      const before = at(a, R - pull, -half), tip = at(a, R), after = at(a, R - pull, half);
+      d += (k === 0 ? "M" : "L") + fmt(before) + " Q" + fmt(tip) + " " + fmt(after);
+      const nextBefore = at(next, R - pull, -half);
+      const control = at(a + Math.PI / 4, waist);
+      d += " Q" + fmt(control) + " " + fmt(nextBefore);
+    }
+    return d + " Z";
+  }
+  let constellationGeom = null, constellationLineKey = "";
+  function updateConstellationLine(progress) {
+    const active = $("constellationActive"), spark = $("constellationSpark");
+    if (!active || !spark) return;
+    const g = constellationGeom;
+    if (!g || g.length < 2) {
+      if (constellationLineKey !== "off") { constellationLineKey = "off"; active.style.opacity = "0"; spark.style.opacity = "0"; }
+      return;
+    }
+    const a = g[g.length - 2], b = g[g.length - 1];
+    const p = Math.max(0, Math.min(1, progress));
+    const x = a[0] + (b[0] - a[0]) * p, y = a[1] + (b[1] - a[1]) * p;
+    const key = g.length + ":" + Math.round(p * 300) + ":" + a[0] + ":" + b[0];
+    if (key === constellationLineKey) return;
+    constellationLineKey = key;
+    active.setAttribute("x1", a[0].toFixed(1)); active.setAttribute("y1", a[1].toFixed(1));
+    active.setAttribute("x2", x.toFixed(1)); active.setAttribute("y2", y.toFixed(1));
+    active.style.opacity = p > 0 ? "1" : "0";
+    spark.setAttribute("cx", x.toFixed(1)); spark.setAttribute("cy", y.toFixed(1));
+    spark.style.opacity = p <= 0 ? "0" : String(Math.max(0, Math.min(1, (1 - p) / .1)).toFixed(2));
+  }
   let creativeLayoutState = { layout: "", index: -1, rows: null };
   function updateCreativeLayout(idx, force = false) {
     const layout = document.body.dataset.layout || settings.lyricsLayout;
@@ -133,11 +174,16 @@
     creativeLayoutState = { layout, index: idx, rows: lineEls };
 
     const path = $("constellationPath");
+    const lit = $("constellationLit");
     const nodes = $("constellationNodes");
     if (!path || !nodes) return;
     if (layout !== "constellation" || idx < 0) {
       path.setAttribute("points", "");
+      lit?.setAttribute("points", "");
       nodes.replaceChildren();
+      constellationGeom = null;
+      constellationLineKey = "";
+      updateConstellationLine(0);
       return;
     }
     const visible = [];
@@ -145,11 +191,17 @@
       if (!lineEls[i]) continue;
       visible.push({ current: i === idx, point: template[i - groupStart] });
     }
-    path.setAttribute("points", visible.map(({ point }) => point[0] * 10 + "," + point[1] * 6).join(" "));
+    const coordinates = visible.map(({ point }) => [point[0] * 10, point[1] * 6]);
+    constellationGeom = coordinates;
+    constellationLineKey = "";
+    path.setAttribute("points", coordinates.map((c) => c.join(",")).join(" "));
+    // Segments the song has already travelled stay lit; the segment into the
+    // current word fills while that word is sung (see updateConstellationLine).
+    lit?.setAttribute("points", coordinates.slice(0, -1).map((c) => c.join(",")).join(" "));
     nodes.replaceChildren(...visible.map(({ current, point }) => {
       const star = document.createElementNS("http://www.w3.org/2000/svg", "path");
       star.classList.add("constellation-star");
-      star.setAttribute("d", starPath(point[0] * 10, point[1] * 6, current ? 8.5 : 5.4));
+      star.setAttribute("d", star4Path(point[0] * 10, point[1] * 6, current ? 15 : 9.5));
       if (current) star.classList.add("current");
       return star;
     }));
@@ -348,6 +400,7 @@
         // the line "finishes" a little before the next one starts so it reads as sung
         const span = Math.max(0.4, Math.min(end - start, 8) * 0.9);
         const p = clamp01((lyricT - start) / span);
+        if ((document.body.dataset.layout || settings.lyricsLayout) === "constellation") updateConstellationLine(p);
         const buildStack = (document.body.dataset.layout || settings.lyricsLayout) === "buildstack";
         const mode = buildStack ? "word" : (document.body.dataset.hl || settings.lyricsHighlight);
 
@@ -393,6 +446,17 @@
     lyricWordAttack += (wordAttack - lyricWordAttack) * (wordAttack > lyricWordAttack ? .62 : .2);
     lyricWordSustain += (wordSustain - lyricWordSustain) * (wordSustain > lyricWordSustain ? .38 : .14);
     lyricTimingConfidence = timingConfidence;
+    // One shared "sync" signal so every effect answers the beat AND the words together:
+    // a beat that lands on a sung word is accented, a beat alone or a word alone still
+    // reads, and the slow flow follows loudness plus how long the word is held.
+    const danceOn = settings.glowDance == null ? settings.musicMotion !== false : !!settings.glowDance;
+    const danceStrength = danceOn ? Math.min(1.6, (settings.motionStrength == null ? 100 : settings.motionStrength) / 100) : 0;
+    const beatPart = Math.min(1.3, outLevel + dropFlash * .5);
+    const wordPart = Math.min(1.2, lyricWordAttack * lyricTimingConfidence);
+    const syncPulse = Math.min(1.5, (beatPart * .6 + wordPart * .4 + beatPart * wordPart * .9) * danceStrength);
+    const syncFlow = Math.min(1.2, (motionEnergy * .55 + lyricWordSustain * lyricTimingConfidence * .45) * danceStrength);
+    root.style.setProperty("--sync-pulse", syncPulse.toFixed(3));
+    root.style.setProperty("--sync-flow", syncFlow.toFixed(3));
     root.style.setProperty("--word-life", wordLife.toFixed(3));
     root.style.setProperty("--line-emotion", lineEmotion.toFixed(3));
   }
