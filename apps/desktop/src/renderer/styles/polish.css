@@ -133,3 +133,17 @@ body.immersive.awake header #meta { pointer-events: auto; }
 @media (max-height: 790px) {
   body[data-home-mode="vinyl"] .homeCdDeck { grid-template-rows: minmax(140px, 1fr) 74px 50px; gap: 8px; padding: 10px; }
 }
+
+/* ---- Beat reaction: the ambient light breathes instead of switching on and off ----
+   The glow layer used to swing its opacity by up to ~1.0 on every drop regardless of the
+   Background opacity, which read as a light flicking on and off over a dim background.
+   The swing is now scaled by that opacity, capped, and eased. */
+#glow {
+  --glow-swing: calc(0.3 + var(--bdop, 0.6) * 0.7);
+  opacity: clamp(
+    0.24,
+    calc(0.4 + (var(--glow-motion-impact) * 0.12 + var(--glow-motion-energy) * 0.14 + var(--glow-motion-build) * 0.1 + var(--glow-motion-drop) * 0.18 - var(--glow-motion-duck) * 0.16 + var(--glow-motion-lift) * 0.06) * var(--glow-swing)),
+    0.8
+  );
+  transition: opacity 0.22s ease-out;
+}
