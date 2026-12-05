@@ -292,9 +292,12 @@ test("every Director function has its own glow language", () => {
   assert.equal(new Set(styles).size, styles.length);
 });
 
-test("Director only nudges the user's backdrop opacity instead of jumping to its own", () => {
+test("Director only moves the user's backdrop opacity inside the chosen range", () => {
   assert.equal(softenBackdropOpacity({ backdropOpacity: 72 }, 15).backdropOpacity, 20);
   assert.equal(softenBackdropOpacity({ backdropOpacity: 38 }, 15).backdropOpacity, 10);
   assert.equal(softenBackdropOpacity({ backdropOpacity: 100 }, 90).backdropOpacity, 98);
+  assert.equal(softenBackdropOpacity({ backdropOpacity: 100 }, 15, 3).backdropOpacity, 18);
+  assert.equal(softenBackdropOpacity({ backdropOpacity: 100 }, 15, 0).backdropOpacity, 15);
+  assert.equal(softenBackdropOpacity({ backdropOpacity: 20 }, 50, 10).backdropOpacity, 40);
   assert.deepEqual(softenBackdropOpacity({ glowStyle: "halo" }, 15), { glowStyle: "halo" });
 });

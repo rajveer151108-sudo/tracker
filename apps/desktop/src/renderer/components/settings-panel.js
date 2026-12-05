@@ -89,6 +89,8 @@
     { key: "directorGlowStyles", label: "Director glow styles", type: "multi",
       hint: "Director will only use the white glow animations. Your manual glow choice still works independently.",
       options: GLOW_STYLE_OPTIONS },
+    { key: "directorBackdropRange", label: "Director background shift", type: "range", min: 0, max: 30, step: 1, unit: "%",
+      hint: "How far Director may move your Background opacity up or down around the value you set. 8% is gentle; 0% means Director never touches it." },
     { type: "button", label: "Reset Director",
       hint: "Unlocks every visual control, clears queued scene changes and learned section evidence, then directs the current song again from a clean slate.",
       button: "Reset & unlock", action: () => resetDirectorMode() },

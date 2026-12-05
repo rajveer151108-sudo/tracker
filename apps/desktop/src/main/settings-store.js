@@ -32,6 +32,7 @@ const DEFAULTS = {
   cinematicTransitions: true,
   trackTransitionStyle: "bloom",
   directorMode: false,
+  directorBackdropRange: 8,
   directorLyricsLayouts: [...LYRIC_LAYOUTS],
   directorGlowStyles: [...GLOW_STYLES],
   automationNotifications: true,
@@ -70,6 +71,7 @@ const LIMITS = {
   backdropTourZoom: [20, 140],
   beatStrength: [0, 300],
   motionStrength: [0, 250],
+  directorBackdropRange: [0, 30],
 };
 
 const ENUMS = {

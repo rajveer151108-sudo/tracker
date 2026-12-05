@@ -125,7 +125,7 @@ function updateVisualAutomationStatus() {
 function applyVisualPatch(patch, source, name, { badge = true } = {}) {
   let visual = window.VisualScenes.filterVisualPatch(patch, directorLockedVisualKeys);
   if (String(source).startsWith("director")) {
-    visual = window.VisualScenes.softenBackdropOpacity(visual, userVisualBaseline?.backdropOpacity);
+    visual = window.VisualScenes.softenBackdropOpacity(visual, userVisualBaseline?.backdropOpacity, settings?.directorBackdropRange);
   }
   if (!Object.keys(visual).length) return;
   pendingVisualPatch = { visual, source };
