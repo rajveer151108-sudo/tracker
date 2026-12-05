@@ -328,7 +328,7 @@
 
     let wordLife = 0, wordAttack = 0, wordSustain = 0, timingConfidence = 0, lineEmotion = 0, wordPaceTarget = 0;
     if (document.body.dataset.view === "lyrics" && lines.length) {
-      const idx = window.LyricTiming.activeLyricIndex(lines, lyricT);
+      const idx = window.LyricTiming.activeLyricIndex(lines, lyricT, 1.25, { holdGaps: true });
 
       if (idx !== activeIdx) {
         // tidy the line that was active before

@@ -248,7 +248,7 @@
   function primeLyricsLayout() {
     const baseNow = posSec + (playing ? (performance.now() - syncAt) / 1000 : 0) + offset;
     const now = baseNow + (isWordLayout() ? .055 : .02);
-    const idx = lines.length ? window.LyricTiming.activeLyricIndex(lines, now) : -1;
+    const idx = lines.length ? window.LyricTiming.activeLyricIndex(lines, now, 1.25, { holdGaps: true }) : -1;
     const layout = currentLyricsLayout();
     const stackLayout = layout === "stack" || layout === "wordstack";
     const stackLines = Math.max(2, Math.min(6, Number(settings.lyricsHistoryLines) || 4));

@@ -23,10 +23,12 @@
     return NaN;
   }
 
-  function activeLyricIndex(lines, time, outroGrace = 1.25) {
+  // holdGaps keeps the last sung line on screen through instrumental breaks and the outro
+  // (used for display). Director keeps the default so it can still see real vocal gaps.
+  function activeLyricIndex(lines, time, outroGrace = 1.25, { holdGaps = false } = {}) {
     if (!Array.isArray(lines) || !lines.length || !Number.isFinite(time)) return -1;
     if (time < Number(lines[0].t)) return -1;
-    if (time > finalLineEnd(lines) + outroGrace) return -1;
+    if (!holdGaps && time > finalLineEnd(lines) + outroGrace) return -1;
     let index = -1;
     for (let i = 0; i < lines.length; i++) {
       if (Number(lines[i].t) <= time) index = i;
@@ -35,7 +37,7 @@
     // Exact providers often include a real vocal end followed by an
     // instrumental gap. Do not leave that lyric highlighted until the next
     // line begins; a short grace keeps natural pauses from flickering.
-    if (index >= 0 && index < lines.length - 1) {
+    if (!holdGaps && index >= 0 && index < lines.length - 1) {
       const end = explicitLineEnd(lines[index]);
       if (Number.isFinite(end) && time > end + .45 && time < Number(lines[index + 1].t)) return -1;
     }
