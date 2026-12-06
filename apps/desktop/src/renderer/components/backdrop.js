@@ -134,7 +134,7 @@
     } else if (settings.backdropStyle === "album" || settings.backdropStyle === "canvas") {
       albumLayer = makeAlbumLayer(url, wrap);
       if (settings.backdropStyle === "canvas") wrap.classList.add("canvasFallback");
-    } else if (settings.backdropStyle === "liquid" || settings.backdropStyle === "halo" || settings.backdropStyle === "warp") {
+    } else if (settings.backdropStyle === "liquid" || settings.backdropStyle === "warp") {
       wrap.classList.add("liveBd", "live-" + settings.backdropStyle);
       const base = document.createElement("div");
       base.className = "bd liveBase"; base.style.backgroundImage = u;

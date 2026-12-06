@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+<link rel="stylesheet" href="src/renderer/styles/entity.css" />
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  body[data-kind="halo"], body[data-kind="queue"] { -webkit-app-region: drag; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #entityQueue { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+  <canvas id="entityHalo" hidden></canvas>
+  <div id="entityQueue" hidden></div>
+<script src="src/shared/halo-draw.js"></script>
+<script src="src/shared/mini-queue-view.js"></script>
+<script src="src/entity/app.js"></script>
+</body>
+</html>

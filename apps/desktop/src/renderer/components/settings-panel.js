@@ -26,6 +26,10 @@
     ["prism", "Prism facets"], ["horizon", "Horizon beams"], ["eclipse", "Eclipse rings"], ["nebula", "Nebula corners"],
   ];
   const SETTINGS_UI = [
+    { type: "heading", label: "Preview" },
+    { type: "button", label: "Preview window", hint: "A live miniature of your screen. Try glows, backgrounds and lyric styles, then drag the lyric box, Halo ring and mini queue exactly where you want them.",
+      button: "Open Preview", action: () => { if (typeof openPreviewWindow === "function") openPreviewWindow(); } },
+
     { type: "heading", label: "Home" },
     { key: "homeMode", label: "Home style", type: "choice",
       hint: "The same music library, rebuilt as three different listening spaces.",
@@ -62,6 +66,10 @@
     { key: "lyricsFont", label: "Font", type: "choice", options: [["sans", "Sans"], ["serif", "Serif"], ["round", "Rounded"]] },
     { key: "lyricsSize", label: "Lyric box", type: "range", min: 18, max: 160, step: 2, unit: "px",
       hint: "Sets the invisible lyric box. Short words grow to fill it; long words shrink automatically so they never spill out." },
+    { key: "lyricsOffsetX", label: "Lyric box left / right", type: "range", min: -40, max: 40, step: 1, unit: "%",
+      hint: "Slides the whole lyric box sideways. Drag it in Preview to place it by eye. 0 is centred." },
+    { key: "lyricsOffsetY", label: "Lyric box up / down", type: "range", min: -40, max: 40, step: 1, unit: "%",
+      hint: "Slides the whole lyric box up or down. 0 is the normal position." },
     { key: "lyricsBlur", label: "Blur lines that aren't playing", type: "toggle" },
     { key: "lyricsScrim", label: "Readability shade", type: "choice",
       hint: "Darkens the area behind the lyrics so they stay readable on bright artwork, album tours and Canvas videos.",
@@ -100,10 +108,10 @@
     { type: "heading", label: "Background" },
     { key: "backdrop", label: "Show background", type: "toggle" },
     { key: "backdropStyle", label: "Style", type: "choice",
-      hint: "Canvas uses Spotify's looping visual when available. Liquid melt, Halo ring and Warp drive are live backgrounds that move with the music. Custom uses your own picture. Blackout removes every background light.",
-      options: [["blur", "Blurred"], ["album", "Album tour"], ["canvas", "Canvas"], ["liquid", "Liquid melt"], ["halo", "Halo ring"], ["warp", "Warp drive"], ["custom", "My picture"], ["black", "Blackout"]] },
+      hint: "Canvas uses Spotify's looping visual when available. Liquid melt and Warp drive are live backgrounds that move with the music. Custom uses your own picture. Blackout removes every background light.",
+      options: [["blur", "Blurred"], ["album", "Album tour"], ["canvas", "Canvas"], ["liquid", "Liquid melt"], ["warp", "Warp drive"], ["custom", "My picture"], ["black", "Blackout"]] },
     { key: "backdropLive", label: "Live background intensity", type: "range", min: 0, max: 100, step: 1, unit: "%",
-      hint: "How strongly Liquid melt, Halo ring and Warp drive move and glow. Lower is calmer; the other background styles ignore it." },
+      hint: "How strongly Liquid melt and Warp drive move and glow. Lower is calmer; the other background styles ignore it." },
     { type: "button", label: "Custom lyrics background", hint: "Imports a private local copy of your picture and keeps it behind every song until you change it.",
       button: "Choose picture", action: () => chooseLyricsCustomBackground() },
     { type: "button", label: "Clear custom background", hint: "Returns Custom mode to the normal blurred artwork background.",
@@ -115,6 +123,32 @@
     { key: "backdropOpacity", label: "Opacity", type: "range", min: 0, max: 100, step: 5, unit: "%" },
     { key: "backdropDance", label: "Background dance", type: "range", min: 0, max: 100, step: 5, unit: "%",
       hint: "How much the background breathes with the beat. It always stays relative to your Opacity, so a dim background pulses gently instead of flashing. 0% keeps it still; needs Glow dance on." },
+
+    { type: "heading", label: "Halo ring" },
+    { key: "haloEnabled", label: "Show Halo ring in Afterglow", type: "toggle",
+      hint: "A ring of live audio bars around a spinning cover. It is separate from the background and sits wherever you put it. Move it in Preview." },
+    { key: "haloShape", label: "Shape", type: "choice", options: [["circle", "Circle"], ["squircle", "Rounded square"], ["hexagon", "Hexagon"], ["diamond", "Diamond"], ["flower", "Flower"]] },
+    { key: "haloSize", label: "Size", type: "range", min: 6, max: 40, step: 1, unit: "%" },
+    { key: "haloX", label: "Left / right position", type: "range", min: 0, max: 100, step: 1, unit: "%" },
+    { key: "haloY", label: "Up / down position", type: "range", min: 0, max: 100, step: 1, unit: "%" },
+    { key: "haloIntensity", label: "Intensity", type: "range", min: 0, max: 100, step: 1, unit: "%",
+      hint: "How tall the bars get and how bright the ring glows." },
+    { key: "haloCover", label: "Show the album cover inside", type: "toggle" },
+    { key: "haloCutLyrics", label: "Keep lyrics off the ring", type: "toggle",
+      hint: "Cuts the lyrics where they would run across the ring, so the ring is always clear." },
+    { key: "haloOutside", label: "Also float outside Afterglow", type: "toggle",
+      hint: "Shows the ring in its own window above your other apps. Drag it anywhere on screen." },
+    { key: "haloOutsideSize", label: "Outside window size", type: "range", min: 200, max: 700, step: 10, unit: "px" },
+
+    { type: "heading", label: "Mini queue" },
+    { key: "queueEnabled", label: "Show mini queue in Afterglow", type: "toggle",
+      hint: "A small CD with your queue lined up around it. Click a song to jump to it. The queue stays exactly as it is; only the marker moves." },
+    { key: "queueSize", label: "Size", type: "range", min: 60, max: 160, step: 5, unit: "%" },
+    { key: "queueX", label: "Left / right position", type: "range", min: 0, max: 100, step: 1, unit: "%" },
+    { key: "queueY", label: "Up / down position", type: "range", min: 0, max: 100, step: 1, unit: "%" },
+    { key: "queueOutside", label: "Also float outside Afterglow", type: "toggle",
+      hint: "Shows the mini queue in its own window above your other apps. Drag it anywhere on screen." },
+    { key: "queueOutsideSize", label: "Outside window size", type: "range", min: 240, max: 560, step: 10, unit: "px" },
 
     { type: "heading", label: "Screen glow" },
     { key: "glow", label: "Screen glow", hint: "Lights the edges of your screen", type: "toggle" },
@@ -428,6 +462,8 @@
     if (backdropZoomChanged && settings.backdropStyle === "album" && typeof refreshAlbumTours === "function") refreshAlbumTours();
 
     if (typeof onVisualAutomationSettingsApplied === "function") onVisualAutomationSettingsApplied();
+    if (typeof onEntitySettingsApplied === "function") onEntitySettingsApplied();
+    if (typeof onPreviewSettingsApplied === "function") onPreviewSettingsApplied();
 
     if (settings.beat && !beatOn && !beatStarting) startBeat();
     if (!settings.beat && beatOn) stopBeat("Off");

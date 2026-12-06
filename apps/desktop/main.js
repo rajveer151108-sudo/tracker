@@ -30,6 +30,7 @@ const { createGlowManager } = require("./src/main/glow-manager");
 const { createPlaybackPowerGuard } = require("./src/main/playback-power");
 const { createVaultStore } = require("./src/main/vault-store");
 const { TRACKER_URL } = require("./src/shared/config");
+const { createEntityWindows } = require("./src/main/entity-windows");
 
 const rootDir = __dirname;
 const settingsStore = createSettingsStore(app);
@@ -54,6 +55,18 @@ const glow = createGlowManager({
   BrowserWindow,
   screen,
   getSettings: settingsStore.get,
+  rootDir,
+});
+function updateSettingsFromMain(patch) {
+  const { settings } = settingsStore.update(patch);
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("settings", settings);
+}
+const entities = createEntityWindows({
+  BrowserWindow,
+  screen,
+  getSettings: settingsStore.get,
+  updateSettings: updateSettingsFromMain,
+  getMainWindow: () => mainWindow,
   rootDir,
 });
 const trackerSync = createTrackerSync({ app, safeStorage, getWindow: () => mainWindow });
@@ -114,6 +127,7 @@ function createWindow(loadContent = true) {
   mainWindow.on("closed", playbackPower.dispose);
   mainWindow.webContents.on("render-process-gone", playbackPower.dispose);
   glow.setMainWindow(mainWindow);
+  mainWindow.on("closed", entities.destroy);
 }
 
 function registerIpc() {
@@ -209,6 +223,7 @@ function registerIpc() {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("settings", settings);
     if (settings.glowDisplays !== before.glowDisplays) glow.createOverlays();
     else glow.refresh();
+    entities.sync();
   });
 
   ipcMain.handle("settings-reset", () => {
@@ -216,9 +231,13 @@ function registerIpc() {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("settings", settings);
     if (settings.glowDisplays !== before.glowDisplays) glow.createOverlays();
     else glow.refresh();
+    entities.sync();
     return settings;
   });
 
+  ipcMain.on("entity-signal", (_event, payload) => { if (payload && typeof payload === "object") entities.signal(payload); });
+  ipcMain.on("entity-queue", (_event, payload) => { if (payload && typeof payload === "object") entities.queue(payload); });
+  ipcMain.on("entity-action", (_event, message) => entities.action(message));
   ipcMain.on("glow-update", (_event, patch) => glow.update(patch));
   ipcMain.on("glow-preview", (_event, patch) => glow.preview(patch));
   ipcMain.on("beat", (_event, value) => {
@@ -257,6 +276,7 @@ app.whenReady().then(() => {
   createWindow();
   glow.createOverlays();
   glow.watchDisplays();
+  entities.sync();
   mainWindow.webContents.once("did-finish-load", () => setTimeout(() => {
     spotifyLibrary.loadAuth();
     trackerSync.load();

@@ -54,85 +54,6 @@
     frame = requestAnimationFrame(tick);
   }
 
-  // ---------------------------------------------------------------- Halo ring
-  function mountHalo(wrap, url) {
-    const canvas = document.createElement("canvas");
-    canvas.className = "liveCanvas";
-    wrap.appendChild(canvas);
-    const art = new Image();
-    let ready = false;
-    art.onload = () => { ready = true; };
-    art.src = url;
-    const ripples = [];
-    let spin = 0, wasHit = false, smoothPulse = 0;
-    const BARS = 132;
-    runLoop(canvas, (ctx, w, h, dpr, t, dt) => {
-      const s = signals(t);
-      const glow = colour("--glow", "255,120,140"), glow2 = colour("--glow2", "120,160,255");
-      const cx = w / 2, cy = h * .36, base = Math.min(w, h) * .15;
-      smoothPulse += (s.pulse - smoothPulse) * Math.min(1, dt * 14);
-      const R = base * (1 + smoothPulse * .05 + s.drop * .05);
-      spin += dt * (.05 + s.flow * .22);
-
-      const hit = s.impact > .55;
-      if (hit && !wasHit) ripples.push({ age: 0, power: Math.min(1, .5 + s.impact * .5) });
-      wasHit = hit;
-      for (let i = ripples.length - 1; i >= 0; i--) { ripples[i].age += dt; if (ripples[i].age > 1.5) ripples.splice(i, 1); }
-
-      ctx.globalCompositeOperation = "lighter";
-      const halo = ctx.createRadialGradient(cx, cy, R * .7, cx, cy, R * 2.6);
-      halo.addColorStop(0, rgba(glow, .34 * s.k));
-      halo.addColorStop(.45, rgba(glow2, .1 * s.k));
-      halo.addColorStop(1, rgba(glow2, 0));
-      ctx.fillStyle = halo; ctx.fillRect(0, 0, w, h);
-
-      ripples.forEach((r) => {
-        const p = r.age / 1.5;
-        ctx.strokeStyle = rgba(glow, (1 - p) * .38 * r.power * s.k);
-        ctx.lineWidth = Math.max(1, (3 - p * 2) * dpr);
-        ctx.beginPath(); ctx.arc(cx, cy, R * (1.12 + p * 1.5), 0, Math.PI * 2); ctx.stroke();
-      });
-
-      ctx.lineCap = "round";
-      for (let i = 0; i < BARS; i++) {
-        const half = BARS / 2, m = i < half ? i : BARS - 1 - i;
-        const band = Math.min(47, Math.floor((m / half) * 47));
-        const level = Math.min(1, s.bands[band] * (1.1 + s.energy * .4));
-        const angle = (i / BARS) * Math.PI * 2 - Math.PI / 2 + spin * .15;
-        const r0 = R * 1.1 + smoothPulse * R * .05;
-        const len = R * (.04 + level * .78 * (.35 + s.k * .9));
-        const x0 = cx + Math.cos(angle) * r0, y0 = cy + Math.sin(angle) * r0;
-        const x1 = cx + Math.cos(angle) * (r0 + len), y1 = cy + Math.sin(angle) * (r0 + len);
-        ctx.lineWidth = Math.max(1.4, R * .028);
-        ctx.strokeStyle = rgba(glow, .1 + level * .2); // soft glow underlay
-        ctx.lineWidth *= 2.6;
-        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        ctx.lineWidth = Math.max(1.4, R * .028);
-        ctx.strokeStyle = rgba([255, 255, 255], (.34 + level * .6) * Math.min(1, .35 + s.k));
-        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-      }
-
-      // the planet: the cover turns slowly, shaded like a sphere
-      ctx.globalCompositeOperation = "source-over";
-      ctx.save();
-      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
-      if (ready) {
-        ctx.translate(cx, cy); ctx.rotate(spin);
-        ctx.drawImage(art, -R * 1.18, -R * 1.18, R * 2.36, R * 2.36);
-      } else {
-        ctx.fillStyle = rgba(glow, .4); ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
-      }
-      ctx.restore();
-      const shade = ctx.createRadialGradient(cx - R * .35, cy - R * .4, R * .1, cx, cy, R);
-      shade.addColorStop(0, "rgba(255,255,255,.14)");
-      shade.addColorStop(.55, "rgba(0,0,0,0)");
-      shade.addColorStop(1, "rgba(0,0,0,.55)");
-      ctx.fillStyle = shade; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = rgba([255, 255, 255], .26);
-      ctx.lineWidth = Math.max(1, dpr); ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
-    });
-  }
-
   // --------------------------------------------------------------- Warp drive
   function mountWarp(wrap) {
     const canvas = document.createElement("canvas");
@@ -175,24 +96,58 @@
   }
 
   // -------------------------------------------------------------- Liquid melt
+  // The cover is redrawn every frame as horizontal strips that slide on slow waves, so the
+  // picture ripples and melts like paint in water instead of just being blurred. Bass deepens the waves.
   function mountLiquid(wrap, url) {
-    const field = document.createElement("div");
-    field.className = "liqField";
-    const image = 'url("' + String(url).replace(/"/g, "%22") + '")';
-    [["12% 18%", "a"], ["88% 24%", "b"], ["30% 86%", "c"], ["76% 80%", "d"]].forEach(([position, id]) => {
-      const blob = document.createElement("div");
-      blob.className = "liq liq-" + id;
-      blob.style.backgroundImage = image;
-      blob.style.backgroundPosition = position;
-      field.appendChild(blob);
+    const canvas = document.createElement("canvas");
+    canvas.className = "liveCanvas liquidCanvas";
+    wrap.appendChild(canvas);
+    const art = new Image();
+    let ready = false;
+    art.onload = () => { ready = true; };
+    art.src = url;
+    const buffer = document.createElement("canvas");
+    buffer.width = 256; buffer.height = 160;
+    const bctx = buffer.getContext("2d");
+    let swell = 0;
+    runLoop(canvas, (ctx, w, h, dpr, t, dt) => {
+      const s = signals(t);
+      const glow = colour("--glow", "255,120,140"), glow2 = colour("--glow2", "120,160,255");
+      swell += ((s.energy * .8 + s.pulse * .6 + s.drop) - swell) * Math.min(1, dt * 6);
+      const BW = buffer.width, BH = buffer.height;
+      bctx.globalCompositeOperation = "source-over";
+      bctx.fillStyle = "#05050a"; bctx.fillRect(0, 0, BW, BH);
+      if (ready) {
+        const zoom = 1.9 + Math.sin(t * .11) * .25;
+        const side = Math.max(BW, BH) * zoom;
+        const panX = Math.sin(t * .07) * side * .12, panY = Math.cos(t * .05) * side * .12;
+        const amp = (7 + swell * 16) * (.4 + s.k * .9);
+        const rows = 80, rowH = BH / rows;
+        for (let r = 0; r < rows; r++) {
+          const y = r * rowH;
+          const wave = Math.sin(y * .045 + t * .8) + .6 * Math.sin(y * .11 - t * 1.25) + .35 * Math.sin(y * .23 + t * 2.1);
+          const shift = wave * amp;
+          const syTop = (y / BH) * art.naturalHeight / zoom + art.naturalHeight * (.5 - .5 / zoom) + (panY / side) * art.naturalHeight;
+          const sx = art.naturalWidth * (.5 - .5 / zoom) + (panX / side) * art.naturalWidth;
+          bctx.drawImage(art, sx, syTop, art.naturalWidth / zoom, Math.max(1, art.naturalHeight / zoom * (rowH / BH) * 1.15), shift - 8, y, BW + 16, rowH + 1);
+        }
+      }
+      // slow colour-matched pools of light that swell with the music
+      bctx.globalCompositeOperation = "screen";
+      [[.25 + Math.sin(t * .13) * .12, .3 + Math.cos(t * .17) * .15, glow], [.75 + Math.cos(t * .11) * .12, .7 + Math.sin(t * .15) * .12, glow2]].forEach(([fx, fy, c]) => {
+        const g = bctx.createRadialGradient(fx * BW, fy * BH, 0, fx * BW, fy * BH, BH * (.55 + swell * .2));
+        g.addColorStop(0, rgba(c, .3 * s.k)); g.addColorStop(1, rgba(c, 0));
+        bctx.fillStyle = g; bctx.fillRect(0, 0, BW, BH);
+      });
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(buffer, 0, 0, w, h);
     });
-    wrap.appendChild(field);
   }
 
   window.BackdropLive = {
+    signals, colour,
     mount(wrap, kind, url) {
-      if (kind === "halo") mountHalo(wrap, url);
-      else if (kind === "warp") mountWarp(wrap);
+      if (kind === "warp") mountWarp(wrap);
       else if (kind === "liquid") mountLiquid(wrap, url);
     },
   };

@@ -266,7 +266,7 @@ test("live backgrounds persist and their intensity is clamped", () => {
   try {
     const store = createSettingsStore({ getPath: () => userData });
     assert.equal(store.load().backdropLive, 70);
-    for (const style of ["liquid", "halo", "warp"]) {
+    for (const style of ["liquid", "warp"]) {
       store.update({ backdropStyle: style });
       assert.equal(store.get().backdropStyle, style);
     }
@@ -275,6 +275,39 @@ test("live backgrounds persist and their intensity is clamped", () => {
     store.update({ backdropLive: -5 });
     assert.equal(store.get().backdropLive, 0);
     assert.equal(createSettingsStore({ getPath: () => userData }).load().backdropStyle, "warp");
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});
+
+test("Halo ring and mini queue are their own entities with clamped positions", () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-settings-"));
+  try {
+    const store = createSettingsStore({ getPath: () => userData });
+    const defaults = store.load();
+    assert.equal(defaults.haloEnabled, false);
+    assert.equal(defaults.queueEnabled, false);
+    store.update({ haloEnabled: true, haloShape: "hexagon", haloX: 140, haloSize: 2, queueEnabled: true, queueOutside: true, lyricsOffsetY: -90 });
+    const next = store.get();
+    assert.equal(next.haloShape, "hexagon");
+    assert.equal(next.haloX, 100);
+    assert.equal(next.haloSize, 6);
+    assert.equal(next.queueOutside, true);
+    assert.equal(next.lyricsOffsetY, -40);
+    store.update({ haloShape: "triangle" });
+    assert.equal(store.get().haloShape, "hexagon");
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});
+
+test("a saved Halo ring background style migrates to the Halo ring entity", () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-settings-"));
+  try {
+    fs.writeFileSync(path.join(userData, "settings.json"), JSON.stringify({ backdropStyle: "halo" }));
+    const settings = createSettingsStore({ getPath: () => userData }).load();
+    assert.equal(settings.backdropStyle, "blur");
+    assert.equal(settings.haloEnabled, true);
   } finally {
     fs.rmSync(userData, { recursive: true, force: true });
   }

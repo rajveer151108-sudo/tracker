@@ -50,5 +50,9 @@ contextBridge.exposeInMainWorld("tracker", {
   minimize: () => ipcRenderer.send("win-minimize"),
   quit: () => ipcRenderer.send("win-close"),
   openTrackerExternal: () => ipcRenderer.send("tracker-open-external"),
+  sendEntitySignal: (v) => ipcRenderer.send("entity-signal", v),
+  sendEntityQueue: (v) => ipcRenderer.send("entity-queue", v),
+  onEntityAction: (cb) => ipcRenderer.on("entity-action", (_e, m) => cb(m)),
+  onEntityNeedsState: (cb) => ipcRenderer.on("entity-needs-state", () => cb()),
   onFullscreen: (cb) => ipcRenderer.on("fullscreen", (_e, on) => cb(on)),
 });
