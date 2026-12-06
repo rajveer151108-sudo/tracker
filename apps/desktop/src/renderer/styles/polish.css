@@ -340,4 +340,5 @@ body.halo-cut:is([data-layout="stack"], [data-layout="wordstack"]) #stage {
           mask-image: linear-gradient(transparent 4%, #000 20%, #000 88%, transparent 100%), var(--halo-hole) !important;
   -webkit-mask-composite: source-in; mask-composite: intersect;
 }
-.liquidCanvas { filter: saturate(1.35) contrast(1.06) blur(1.5px); transform: scale(1.04); }
+.liquidCanvas { filter: saturate(1.12) contrast(1.03) blur(1.5px); transform: scale(1.04); }
+.liquidCanvas.pearlCanvas { filter: saturate(1) contrast(1.02) blur(1px); }

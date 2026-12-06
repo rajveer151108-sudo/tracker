@@ -103,7 +103,7 @@
   const VERT = `#version 300 es
 in vec2 a; out vec2 vUv;
 void main(){ vUv = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }`;
-  const FRAG = `#version 300 es
+  const FRAG_HEAD = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uArt; uniform float uHas, uTime, uAspect, uEnergy, uPulse, uK, uArtAspect;
@@ -114,61 +114,100 @@ float noise(vec2 p){
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 4; i++){ v += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= .5; } return v; }
-// thickness of the oil at a point: a flow that is itself bent by a second flow
+float fbm3(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 3; i++){ v += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= .5; } return v; }
+vec3 rainbow(float x){ return .5 + .5 * cos(6.28318 * (x + vec3(0., .33, .67))); }
+vec2 coverUv(vec2 uv, float zoom){ vec2 c = uv - .5; c.x *= uAspect / max(uArtAspect, .2); return c * zoom + .5; }
+`;
+
+  // Liquid melt: a thin film of oil. Slow flow, soft rainbow sheen, a highlight sliding over the ripples.
+  const FRAG_OIL = FRAG_HEAD + `
 float film(vec2 p){
   float t = uTime;
-  vec2 q = vec2(fbm(p * .8 + vec2(0., t * .06)), fbm(p * .8 + vec2(5.2, 1.3) - vec2(t * .05, 0.)));
-  vec2 r = vec2(fbm(p * 1.0 + 1.8 * q + vec2(1.7, 9.2) + t * .04), fbm(p * 1.0 + 1.8 * q + vec2(8.3, 2.8) - t * .035));
-  return fbm(p * .9 + 2.0 * r + vec2(t * .03, -t * .025));
+  vec2 q = vec2(fbm(p * .8 + vec2(0., t * .05)), fbm(p * .8 + vec2(5.2, 1.3) - vec2(t * .04, 0.)));
+  vec2 r = vec2(fbm(p * 1.0 + 1.8 * q + vec2(1.7, 9.2) + t * .035), fbm(p * 1.0 + 1.8 * q + vec2(8.3, 2.8) - t * .03));
+  return fbm(p * .9 + 2.0 * r + vec2(t * .025, -t * .02));
 }
-vec3 rainbow(float x){ return .5 + .5 * cos(6.28318 * (x + vec3(0., .33, .67))); }
 void main(){
   vec2 uv = vUv;
   vec2 p = (uv - .5) * vec2(uAspect, 1.) * .85;
   float e = .02;
   float h = film(p);
   vec2 g = vec2(film(p + vec2(e, 0.)) - h, film(p + vec2(0., e)) - h) / e;
-  vec3 n = normalize(vec3(-g * (.42 + uEnergy * .25), 1.));
-  // the cover seen through the moving oil
-  vec2 cuv = uv - .5; cuv.x *= uAspect / max(uArtAspect, .2); cuv *= .62;
-  cuv = cuv * (1. + .18 * (h - .5)) + .5;
-  cuv += g * (.03 + .018 * uEnergy) * (.4 + uK);
+  vec3 n = normalize(vec3(-g * (.4 + uEnergy * .18), 1.));
+  vec2 cuv = coverUv(uv, .62);
+  cuv = (cuv - .5) * (1. + .18 * (h - .5)) + .5;
+  cuv += g * (.028 + .012 * uEnergy) * (.4 + uK);
   vec3 art = uHas > .5 ? texture(uArt, clamp(cuv, .001, .999), 1.5).rgb : mix(uGlow, uGlow2, uv.y) * .6;
   art = mix(art, vec3(dot(art, vec3(.299, .587, .114))), .12);
-  // soft rainbow colours that a thin oil film throws, mixed with the cover's own palette
-  float thick = h * 1.7 + length(g) * .2 + uTime * .015;
+  float thick = h * 1.5 + length(g) * .16 + uTime * .012;
   vec3 irid = rainbow(thick);
-  irid = mix(irid, mix(uGlow, uGlow2, .5 + .5 * sin(thick * 6.28)), .6);
+  irid = mix(irid, mix(uGlow, uGlow2, .5 + .5 * sin(thick * 6.28)), .62);
   float edge = smoothstep(.02, .7, length(g));
   vec3 col = art * (.62 + .2 * h);
-  col = mix(col, col * (.6 + irid * .9), (.3 + .38 * edge) * uK);
-  col += irid * edge * .1 * uK;
-  // a sliding highlight across the ripples
-  vec3 L = normalize(vec3(-.45 + .25 * sin(uTime * .21), .55, .7));
-  float spec = pow(max(dot(n, L), 0.), 46.) * (.5 + uPulse * .7);
-  float spec2 = pow(max(dot(n, normalize(vec3(.5, -.4, .75))), 0.), 22.) * .22;
+  col = mix(col, col * (.62 + irid * .85), (.24 + .3 * edge) * uK);
+  col += irid * edge * .07 * uK;
+  vec3 L = normalize(vec3(-.45 + .2 * sin(uTime * .15), .55, .7));
+  float spec = pow(max(dot(n, L), 0.), 46.) * (.5 + uPulse * .5);
+  float spec2 = pow(max(dot(n, normalize(vec3(.5, -.4, .75))), 0.), 22.) * .2;
   col += (spec * vec3(1., .97, .92) + spec2 * mix(uGlow2, vec3(1.), .5)) * (.35 + .65 * uK);
   col *= 1. - .35 * smoothstep(.4, 1.1, length(uv - .5) * 1.5);
   o = vec4(col, 1.);
 }`;
 
-  function glProgram(gl) {
+  // Pearl gel: something thicker than oil, like translucent shampoo. Big slow bulges, the cover showing
+  // through as a milky tint, and mostly white light running along the curves (only a trace of pastel colour).
+  const FRAG_PEARL = FRAG_HEAD + `
+float gel(vec2 p){
+  float t = uTime;
+  vec2 q = vec2(fbm3(p * .55 + vec2(0., t * .03)), fbm3(p * .55 + vec2(4.1, 2.3) - vec2(t * .025, 0.)));
+  return fbm3(p * .6 + 1.7 * q + vec2(t * .02, -t * .015));
+}
+void main(){
+  vec2 uv = vUv;
+  vec2 p = (uv - .5) * vec2(uAspect, 1.) * .9;
+  float e = .035;
+  float h = gel(p);
+  vec2 g = vec2(gel(p + vec2(e, 0.)) - h, gel(p + vec2(0., e)) - h) / e;
+  vec3 n = normalize(vec3(-g * (.9 + uEnergy * .25), 1.));
+  // the cover seen through thick, cloudy gel: soft and shifted a little by the bulges
+  vec2 cuv = coverUv(uv, .7) + g * .05;
+  vec3 art = uHas > .5 ? texture(uArt, clamp(cuv, .001, .999), 4.5).rgb : mix(uGlow, uGlow2, uv.y) * .6;
+  float depth = smoothstep(.32, .74, h);                 // thicker gel is milkier
+  vec3 tint = art * .62;
+  vec3 col = mix(tint, mix(tint, vec3(.78, .8, .86), .55), depth);
+  col *= .8 + .35 * h;
+  // soft pearl colour, kept faint
+  col = mix(col, col * (.8 + .5 * rainbow(h * 1.3 + n.x * .6)), .14 * uK);
+  col += (uGlow * .12 + uGlow2 * .08) * (1. - depth) * uK;
+  // light along the curves: a wide creamy glow, a tight bright line and a bright rim where the gel turns away
+  vec3 L = normalize(vec3(-.4 + .15 * sin(uTime * .12), .6, .75));
+  vec3 V = vec3(0., 0., 1.);
+  float wide = pow(max(dot(n, L), 0.), 7.);
+  float tight = pow(max(dot(n, normalize(L + V)), 0.), 120.);
+  float rim = pow(1. - max(n.z, 0.), 2.4);
+  col += vec3(1., .99, .97) * (wide * .16 + tight * (.7 + uPulse * .4) + rim * .24) * (.4 + .7 * uK);
+  col += vec3(.9, .95, 1.) * pow(max(dot(n, normalize(vec3(.55, -.35, .7))), 0.), 30.) * .12;
+  col *= 1. - .3 * smoothstep(.45, 1.15, length(uv - .5) * 1.5);
+  o = vec4(col, 1.);
+}`;
+
+  function glProgram(gl, frag) {
     const make = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
     const prog = gl.createProgram();
     gl.attachShader(prog, make(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, make(gl.FRAGMENT_SHADER, FRAG));
+    gl.attachShader(prog, make(gl.FRAGMENT_SHADER, frag));
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     return prog;
   }
 
-  function mountLiquidGL(wrap, url) {
+  function mountLiquidGL(wrap, url, kind) {
     const canvas = document.createElement("canvas");
-    canvas.className = "liveCanvas liquidCanvas";
+    canvas.className = "liveCanvas liquidCanvas" + (kind === "pearl" ? " pearlCanvas" : "");
     const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power", preserveDrawingBuffer: false });
     if (!gl) return false;
     let prog;
-    try { prog = glProgram(gl); } catch (error) { console.warn("Liquid melt shader failed", error); return false; }
+    try { prog = glProgram(gl, kind === "pearl" ? FRAG_PEARL : FRAG_OIL); } catch (error) { console.warn("Liquid melt shader failed", error); return false; }
     wrap.appendChild(canvas);
     gl.useProgram(prog);
     const buf = gl.createBuffer();
@@ -207,9 +246,9 @@ void main(){
       const t = now / 1000;
       const s = signals(t);
       const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
-      swell += ((s.energy * .8 + s.pulse * .5 + s.drop) - swell) * Math.min(1, dt * 5);
-      // calm by default, quicker when the music is
-      phase += dt * (.55 + swell * 1.4 + s.flow * .5) * (.5 + s.k);
+      swell += ((s.energy * .7 + s.pulse * .4 + s.drop * .8) - swell) * Math.min(1, dt * 2);
+      // calm by default, only a little quicker when the music is
+      phase += dt * (.26 + swell * .55 + s.flow * .2) * (.45 + s.k * .6);
       const battery = document.body.dataset.performance === "battery";
       const scale = battery ? .4 : .6;
       const w = Math.max(2, Math.round(canvas.clientWidth * scale)), h = Math.max(2, Math.round(canvas.clientHeight * scale));
@@ -273,15 +312,15 @@ void main(){
     });
   }
 
-  function mountLiquid(wrap, url) {
-    if (!mountLiquidGL(wrap, url)) mountLiquidCanvas(wrap, url);
+  function mountLiquid(wrap, url, kind = "liquid") {
+    if (!mountLiquidGL(wrap, url, kind)) mountLiquidCanvas(wrap, url);
   }
 
   window.BackdropLive = {
     signals, colour,
     mount(wrap, kind, url) {
       if (kind === "warp") mountWarp(wrap);
-      else if (kind === "liquid") mountLiquid(wrap, url);
+      else if (kind === "liquid" || kind === "pearl") mountLiquid(wrap, url, kind);
     },
   };
 })();

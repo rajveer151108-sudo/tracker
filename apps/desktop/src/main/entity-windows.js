@@ -33,6 +33,7 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
   const drags = {};
   const resizing = {};
   let lastQueue = null, lastSignal = null, lastLyrics = null;
+  let closing = false; // once Afterglow is shutting down, never open the floating windows again
 
   const alive = (kind) => wins[kind] && !wins[kind].isDestroyed();
   const kindOf = (sender) => Object.keys(wins).find((kind) => alive(kind) && wins[kind].webContents === sender) || null;
@@ -74,6 +75,7 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
         fontFamily: s.lyricsFont,
       };
     }
+    if (kind === "queue") return { side: String(s.queueCorner || "bottom-right").endsWith("right") ? "right" : "left" };
     return {};
   }
 
@@ -126,6 +128,7 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
 
   // Create, remove and resize the windows so they match the settings.
   function sync() {
+    if (closing) return;
     const settings = getSettings();
     for (const kind of Object.keys(KINDS)) {
       const wanted = !!settings[KINDS[kind].flag];
@@ -232,6 +235,14 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
       { label: "Smaller", click: () => scale(kind, 1 / 1.15) },
       { label: "Size", submenu: presets.map(([label, value]) => ({ label, click: () => setPreset(value) })) },
     ];
+    if (kind === "queue") {
+      template.push({
+        label: "Side",
+        submenu: [["left", "Disc on the left"], ["right", "Disc on the right"]].map(([value, label]) => ({
+          label, type: "radio", checked: (settings.queueCorner || "bottom-right").endsWith(value), click: () => updateSettings({ queueCorner: ((settings.queueCorner || "bottom-right").startsWith("top") ? "top-" : "bottom-") + value }),
+        })),
+      });
+    }
     if (kind === "halo") {
       template.push({
         label: "Shape",
@@ -263,6 +274,8 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
   }
 
   function destroy() {
+    closing = true;
+    for (const kind of Object.keys(saveTimers)) clearTimeout(saveTimers[kind]);
     for (const kind of Object.keys(KINDS)) if (alive(kind)) wins[kind].destroy();
     wins.halo = wins.queue = wins.lyrics = null;
   }

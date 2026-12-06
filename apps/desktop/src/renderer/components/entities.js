@@ -21,7 +21,8 @@
 
   function applyLayout() {
     const body = document.body;
-    const haloOn = !!settings.haloEnabled;
+    // The ring no longer sits inside Afterglow's background; it only floats outside (see entity-windows.js).
+    const haloOn = false;
     body.classList.toggle("halo-on", haloOn);
     body.classList.toggle("queue-on", !!settings.queueEnabled);
     // Lyrics never run over the ring: the area it covers is cut out of the lyric stage.
@@ -44,8 +45,9 @@
       document.documentElement.style.setProperty("--lyr-oy", (stage.clientHeight * oy / 100).toFixed(1) + "px");
     }
     // Mini queue
-    mqBox.style.left = (settings.queueX ?? 70) + "%";
-    mqBox.style.top = (settings.queueY ?? 62) + "%";
+    const corner = settings.queueCorner || "bottom-right";
+    body.dataset.queueCorner = corner;
+    mq.setSide(corner.endsWith("right") ? "right" : "left");
     mqBox.style.setProperty("--mq-size", Math.round(340 * (settings.queueSize || 100) / 100) + "px");
     if (settings.queueEnabled || settings.queueOutside) ensureQueue();
   }
@@ -199,28 +201,4 @@
   window.tracker.onEntityAction?.((message) => handleQueueAction(message?.action, message?.index));
   window.tracker.onEntityNeedsState?.(() => { renderQueue(); });
 
-  // Drag the mini queue around inside the lyrics view (grab the CD or the title).
-  let drag = null;
-  mqBox.addEventListener("pointerdown", (event) => {
-    if (!event.target.closest(".mq-cd")) return;
-    drag = { moved: false, x: event.clientX, y: event.clientY, left: parseFloat(mqBox.style.left) || 70, top: parseFloat(mqBox.style.top) || 62 };
-    mqBox.setPointerCapture(event.pointerId);
-  });
-  mqBox.addEventListener("pointermove", (event) => {
-    if (!drag) return;
-    if (Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y) > 5) drag.moved = true;
-    // keep the whole queue (disc and names) on screen
-    const hx = Math.min(48, mqBox.offsetWidth / 2 / window.innerWidth * 100), hy = Math.min(48, mqBox.offsetHeight / 2 / window.innerHeight * 100);
-    const x = Math.max(hx, Math.min(100 - hx, drag.left + (event.clientX - drag.x) / window.innerWidth * 100));
-    const y = Math.max(hy, Math.min(100 - hy, drag.top + (event.clientY - drag.y) / window.innerHeight * 100));
-    mqBox.style.left = x + "%"; mqBox.style.top = y + "%";
-    drag.next = { x, y };
-  });
-  let swallowClick = false;
-  mqBox.addEventListener("pointerup", () => {
-    if (drag?.next && drag.moved) { swallowClick = true; window.tracker.setSettings({ queueX: Math.round(drag.next.x), queueY: Math.round(drag.next.y) }); }
-    drag = null;
-  });
-  // A drag of the disc moves it; only a plain click plays or pauses.
-  mqBox.addEventListener("click", (event) => { if (swallowClick) { event.stopPropagation(); event.preventDefault(); swallowClick = false; } }, true);
 })();

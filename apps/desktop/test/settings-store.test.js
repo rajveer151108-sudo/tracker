@@ -328,3 +328,19 @@ test("floating lyrics settings validate colours, size and background", () => {
     fs.rmSync(userData, { recursive: true, force: true });
   }
 });
+
+test("mini queue corner and the Pearl gel backdrop validate", () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-settings-"));
+  try {
+    const store = createSettingsStore({ getPath: () => userData });
+    store.load();
+    store.update({ queueCorner: "top-left", backdropStyle: "pearl" });
+    assert.equal(store.get().queueCorner, "top-left");
+    assert.equal(store.get().backdropStyle, "pearl");
+    store.update({ queueCorner: "middle", backdropStyle: "nonsense" });
+    assert.equal(store.get().queueCorner, "top-left");
+    assert.equal(store.get().backdropStyle, "pearl");
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});

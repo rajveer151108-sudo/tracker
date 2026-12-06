@@ -51,6 +51,7 @@
     const fit = () => box.style.setProperty("--mq-size", Math.min(window.innerHeight, window.innerWidth / 1.75) + "px");
     fit(); window.addEventListener("resize", fit);
     window.entity.onQueue((state) => view.update(state));
+    window.entity.onConfig((cfg) => view.setSide(cfg.side));
     return;
   }
 

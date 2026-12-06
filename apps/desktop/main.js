@@ -282,7 +282,13 @@ function registerIpc() {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
   });
   ipcMain.on("win-close", () => {
+    // Close the floating windows and glow overlays first so nothing is left to keep Afterglow open,
+    // then quit. If macOS still has not let go a moment later, exit for real.
+    entities.destroy();
+    glow.destroy();
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+    app.quit();
+    setTimeout(() => app.exit(0), 1500).unref();
   });
   ipcMain.on("tracker-open-external", () => shell.openExternal(TRACKER_URL));
 }
@@ -307,4 +313,8 @@ app.whenReady().then(() => {
 });
 
 app.on("window-all-closed", () => app.quit());
-app.on("before-quit", playbackPower.dispose);
+app.on("before-quit", () => {
+  playbackPower.dispose();
+  entities.destroy();
+  glow.destroy();
+});

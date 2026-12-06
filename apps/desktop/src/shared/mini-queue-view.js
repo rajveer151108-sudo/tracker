@@ -5,10 +5,11 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.MiniQueueView = api;
 })(typeof window !== "undefined" ? window : globalThis, function createMiniQueueView() {
-  const PITCH = .105;   // gap between songs, as a fraction of the queue height
-  const BREAK = .04;    // extra room around the song that is playing
-  const FIRST = -1, LAST = 6; // how many songs before / after the playing one are shown
-  const RADIUS = .5;    // the songs sit on a circle around the disc
+  const COUNT = 7;       // the playing song plus the six after it
+  const SWEEP = 64;      // the songs sit on an arc from -SWEEP to +SWEEP degrees around the disc
+  const RADIUS = .46;    // arc radius as a fraction of the queue height
+  const DISC_X = .3;     // disc centre, as a fraction of the queue height, from the side it is anchored to
+  const WIDTH = 1.75;    // queue width as a multiple of its height
 
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -17,12 +18,15 @@
     return node;
   };
 
-  // Position of a song `offset` places from the playing one, as fractions of the queue height measured from the
-  // disc centre: x to the right, y downwards. The songs follow a curve around the disc.
+  // Position of the song `offset` places after the playing one, as fractions of the queue height measured from the
+  // disc centre: x outwards (away from the side the disc is on), y downwards. The songs are spread evenly
+  // around a circle, so no two touch.
   function slotPos(offset) {
-    const y = offset * PITCH + Math.sign(offset) * BREAK - .265;
-    const x = Math.sqrt(Math.max(.02, RADIUS * RADIUS - y * y));
-    return { x: +x.toFixed(4), y: +y.toFixed(4) };
+    // the playing song has an extra line ("NOW PLAYING"), so the next one is set a little further round
+    const GAP = 27, step = (2 * SWEEP - GAP) / (COUNT - 2);
+    const deg = offset <= 0 ? -SWEEP : -SWEEP + GAP + (offset - 1) * step;
+    const angle = deg * Math.PI / 180;
+    return { x: +(Math.cos(angle) * RADIUS).toFixed(4), y: +(Math.sin(angle) * RADIUS).toFixed(4) };
   }
 
   function create(container, onAction) {
@@ -35,6 +39,7 @@
     cd.title = "Play / pause";
     const list = el("div", "mq-list");
     container.append(cd, list);
+    const setSide = (side) => container.classList.toggle("mq-flip", side === "right");
     cd.addEventListener("click", () => onAction("toggle"));
     cd.addEventListener("dblclick", () => onAction("refresh"));
 
@@ -51,7 +56,7 @@
       const keep = new Set();
       items.forEach((track, i) => {
         const offset = i - index;
-        if (offset < FIRST || offset > LAST) return;
+        if (offset < 0 || offset >= COUNT) return;
         const key = track.uri;
         keep.add(key);
         let row = rows.get(key);
@@ -78,15 +83,14 @@
         row.style.setProperty("--y", String(pos.y));
         row.style.setProperty("--d", String(Math.min(6, Math.abs(offset))));
         row.classList.toggle("is-current", offset === 0);
-        row.classList.toggle("is-past", offset < 0);
         row.style.zIndex = String(10 - Math.min(9, Math.abs(offset)));
       });
       for (const [key, row] of rows) {
         if (!keep.has(key)) { row.remove(); rows.delete(key); }
       }
     }
-    return { update };
+    return { update, setSide };
   }
 
-  return { slotPos, create, FIRST, LAST };
+  return { slotPos, create, COUNT, WIDTH, DISC_X };
 });
