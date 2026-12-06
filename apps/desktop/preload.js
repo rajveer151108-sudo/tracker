@@ -51,6 +51,8 @@ contextBridge.exposeInMainWorld("tracker", {
   quit: () => ipcRenderer.send("win-close"),
   openTrackerExternal: () => ipcRenderer.send("tracker-open-external"),
   sendEntitySignal: (v) => ipcRenderer.send("entity-signal", v),
+  sendEntityLyrics: (v) => ipcRenderer.send("entity-lyrics", v),
+  onOpenPanel: (cb) => ipcRenderer.on("open-panel", (_e, which) => cb(which)),
   sendEntityQueue: (v) => ipcRenderer.send("entity-queue", v),
   onEntityAction: (cb) => ipcRenderer.on("entity-action", (_e, m) => cb(m)),
   onEntityNeedsState: (cb) => ipcRenderer.on("entity-needs-state", () => cb()),

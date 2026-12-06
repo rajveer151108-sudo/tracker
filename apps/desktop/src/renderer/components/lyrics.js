@@ -292,6 +292,24 @@
     rebuildLyricsLayout();
   }
 
+  // What the floating lyrics window needs: the previous, current and next line, the current line's word timings,
+  // and the playback clock so the window can keep time on its own between updates.
+  function floatingLyricsSnapshot() {
+    const src = sourceLines;
+    const t = posSec + (playing ? (performance.now() - syncAt) / 1000 : 0) + offset;
+    const idx = src.length ? window.LyricTiming.activeLyricIndex(src, t + .02, 1.25, { holdGaps: true }) : -1;
+    const row = (i) => (i >= 0 && i < src.length ? src[i] : null);
+    const cur = row(idx);
+    const out = {
+      track: trackId || "", idx, t, wall: Date.now(), playing,
+      prev: row(idx - 1)?.text || "", next: (idx < 0 ? row(0) : row(idx + 1))?.text || "",
+      cur: cur ? { text: cur.text, t: cur.t, end: cur.end, words: timedWords(cur, row(idx + 1)?.t) } : null,
+      idle: src.length ? "" : (settings.showLyrics ? "No synced lyrics for this song" : "Lyrics are off"),
+    };
+    return out;
+  }
+  window.floatingLyricsSnapshot = floatingLyricsSnapshot;
+
   function clearLyrics() {
     document.body.classList.remove("lyrics-waiting");
     setLyrics([], "");

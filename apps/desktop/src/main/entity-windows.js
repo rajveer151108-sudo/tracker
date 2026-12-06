@@ -1,24 +1,49 @@
 const path = require("path");
 
-// Floating windows that live outside Afterglow: the Halo ring and the mini queue.
+// Floating windows that live outside Afterglow: the Halo ring, the mini queue and the lyrics box.
+// They are dragged, resized and right-clicked through messages from the window itself (a native drag
+// region would swallow right-clicks).
+const QUEUE_RATIO = 1.75;
 const KINDS = {
-  halo: { flag: "haloOutside", size: "haloOutsideSize", x: "haloWinX", y: "haloWinY", corner: "top-right" },
-  queue: { flag: "queueOutside", size: "queueOutsideSize", x: "queueWinX", y: "queueWinY", corner: "bottom-right" },
+  halo: { flag: "haloOutside", x: "haloWinX", y: "haloWinY", corner: "top-right", label: "Halo ring" },
+  queue: { flag: "queueOutside", x: "queueWinX", y: "queueWinY", corner: "bottom-right", label: "Mini queue" },
+  lyrics: { flag: "lyricsOutside", x: "lyricsWinX", y: "lyricsWinY", corner: "bottom-center", label: "Lyrics" },
 };
 const ACTIONS = new Set(["jump", "back", "next", "toggle", "refresh"]);
+const SIZE_LIMITS = { halo: [200, 700], queue: [200, 560], lyricsW: [320, 1600], lyricsH: [100, 700] };
+const clamp = (v, [lo, hi]) => Math.max(lo, Math.min(hi, Math.round(v)));
 
-function createEntityWindows({ BrowserWindow, screen, getSettings, updateSettings, getMainWindow, rootDir }) {
-  const wins = { halo: null, queue: null };
+// Window size from the saved settings.
+function sizeOf(kind, settings) {
+  if (kind === "halo") { const s = clamp(settings.haloOutsideSize, SIZE_LIMITS.halo); return { width: s, height: s }; }
+  if (kind === "queue") { const h = clamp(settings.queueOutsideSize, SIZE_LIMITS.queue); return { width: Math.round(h * QUEUE_RATIO), height: h }; }
+  return { width: clamp(settings.lyricsOutsideWidth, SIZE_LIMITS.lyricsW), height: clamp(settings.lyricsOutsideHeight, SIZE_LIMITS.lyricsH) };
+}
+
+// The settings that describe a window of this size.
+function sizePatch(kind, width, height) {
+  if (kind === "halo") return { haloOutsideSize: clamp(Math.max(width, height), SIZE_LIMITS.halo) };
+  if (kind === "queue") return { queueOutsideSize: clamp(height, SIZE_LIMITS.queue) };
+  return { lyricsOutsideWidth: clamp(width, SIZE_LIMITS.lyricsW), lyricsOutsideHeight: clamp(height, SIZE_LIMITS.lyricsH) };
+}
+
+function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateSettings, getMainWindow, openPanel, rootDir }) {
+  const wins = { halo: null, queue: null, lyrics: null };
   const saveTimers = {};
-  let lastQueue = null, lastSignal = null;
+  const drags = {};
+  const resizing = {};
+  let lastQueue = null, lastSignal = null, lastLyrics = null;
 
-  function alive(kind) { return wins[kind] && !wins[kind].isDestroyed(); }
+  const alive = (kind) => wins[kind] && !wins[kind].isDestroyed();
+  const kindOf = (sender) => Object.keys(wins).find((kind) => alive(kind) && wins[kind].webContents === sender) || null;
 
   function defaultPosition(kind, size) {
     const area = screen.getPrimaryDisplay().workArea;
     const margin = 36;
-    const x = area.x + area.width - size - margin;
-    const y = KINDS[kind].corner === "top-right" ? area.y + margin + 40 : area.y + area.height - size - margin;
+    const def = KINDS[kind];
+    if (def.corner === "bottom-center") return { x: Math.round(area.x + (area.width - size.width) / 2), y: Math.round(area.y + area.height - size.height - 90) };
+    const x = area.x + area.width - size.width - margin;
+    const y = def.corner === "top-right" ? area.y + margin + 40 : area.y + area.height - size.height - margin;
     return { x: Math.round(x), y: Math.round(y) };
   }
 
@@ -34,14 +59,22 @@ function createEntityWindows({ BrowserWindow, screen, getSettings, updateSetting
   function wantedBounds(kind) {
     const settings = getSettings();
     const def = KINDS[kind];
-    const size = Math.round(settings[def.size]);
+    const size = sizeOf(kind, settings);
     const saved = settings[def.x] >= 0 && settings[def.y] >= 0 ? { x: settings[def.x], y: settings[def.y] } : defaultPosition(kind, size);
-    return onScreen({ ...saved, width: size, height: size });
+    return onScreen({ ...saved, ...size });
   }
 
-  function config() {
-    const settings = getSettings();
-    return { haloShape: settings.haloShape, haloIntensity: settings.haloIntensity, haloCover: settings.haloCover };
+  function config(kind) {
+    const s = getSettings();
+    if (kind === "halo") return { haloShape: s.haloShape, haloIntensity: s.haloIntensity, haloCover: s.haloCover };
+    if (kind === "lyrics") {
+      return {
+        bg: s.lyricsOutsideBg, bgOpacity: s.lyricsOutsideBgOpacity, font: s.lyricsOutsideFont, align: s.lyricsOutsideAlign,
+        textColor: s.lyricsOutsideTextColor, accentColor: s.lyricsOutsideAccentColor, bgColor: s.lyricsOutsideBgColor,
+        fontFamily: s.lyricsFont,
+      };
+    }
+    return {};
   }
 
   function create(kind) {
@@ -61,6 +94,7 @@ function createEntityWindows({ BrowserWindow, screen, getSettings, updateSetting
         contextIsolation: true,
         nodeIntegration: false,
         backgroundThrottling: false,
+        acceptFirstMouse: true,
       },
     });
     win.setAlwaysOnTop(true, "floating");
@@ -68,8 +102,9 @@ function createEntityWindows({ BrowserWindow, screen, getSettings, updateSetting
     win.loadFile(path.join(rootDir, "entity.html"), { query: { kind } });
     win.once("ready-to-show", () => win.showInactive());
     win.webContents.on("did-finish-load", () => {
-      win.webContents.send("entity-config", config());
+      win.webContents.send("entity-config", config(kind));
       if (kind === "queue" && lastQueue) win.webContents.send("entity-queue", lastQueue);
+      if (kind === "lyrics" && lastLyrics) win.webContents.send("entity-lyrics", lastLyrics);
       const main = getMainWindow();
       if (main && !main.isDestroyed()) main.webContents.send("entity-needs-state");
     });
@@ -96,16 +131,16 @@ function createEntityWindows({ BrowserWindow, screen, getSettings, updateSetting
       const wanted = !!settings[KINDS[kind].flag];
       if (wanted && !alive(kind)) create(kind);
       else if (!wanted && alive(kind)) { wins[kind].destroy(); wins[kind] = null; }
-      else if (wanted && alive(kind)) {
-        const size = Math.round(settings[KINDS[kind].size]);
-        const [w] = wins[kind].getSize();
+      else if (wanted && alive(kind) && !resizing[kind] && !drags[kind]) {
+        const size = sizeOf(kind, settings);
+        const [w, h] = wins[kind].getSize();
         const [px, py] = wins[kind].getPosition();
         const saved = { x: settings[KINDS[kind].x], y: settings[KINDS[kind].y] };
-        if (w !== size) wins[kind].setBounds(onScreen({ x: px, y: py, width: size, height: size }));
+        if (w !== size.width || h !== size.height) wins[kind].setBounds(onScreen({ x: px, y: py, ...size }));
         else if (saved.x >= 0 && saved.y >= 0 && (Math.abs(saved.x - px) > 1 || Math.abs(saved.y - py) > 1)) wins[kind].setPosition(saved.x, saved.y);
       }
+      if (alive(kind)) wins[kind].webContents.send("entity-config", config(kind));
     }
-    if (alive("halo")) wins.halo.webContents.send("entity-config", config());
   }
 
   function signal(payload) {
@@ -118,6 +153,11 @@ function createEntityWindows({ BrowserWindow, screen, getSettings, updateSetting
     if (alive("queue") && !wins.queue.webContents.isLoadingMainFrame()) wins.queue.webContents.send("entity-queue", payload);
   }
 
+  function lyrics(payload) {
+    lastLyrics = payload;
+    if (alive("lyrics") && !wins.lyrics.webContents.isLoadingMainFrame()) wins.lyrics.webContents.send("entity-lyrics", payload);
+  }
+
   function action(message) {
     const main = getMainWindow();
     if (!main || main.isDestroyed() || !ACTIONS.has(message?.action)) return;
@@ -125,12 +165,109 @@ function createEntityWindows({ BrowserWindow, screen, getSettings, updateSetting
     main.webContents.send("entity-action", { action: message.action, index });
   }
 
-  function destroy() {
-    for (const kind of Object.keys(KINDS)) if (alive(kind)) wins[kind].destroy();
-    wins.halo = wins.queue = null;
+  // Dragging a window by hand. The pointer position is in screen coordinates, so the window cannot run away from it.
+  function drag(sender, message) {
+    const kind = kindOf(sender);
+    if (!kind || !message) return;
+    const win = wins[kind];
+    if (message.phase === "start") {
+      drags[kind] = { x: Number(message.x) || 0, y: Number(message.y) || 0, bounds: win.getBounds() };
+    } else if (message.phase === "move" && drags[kind]) {
+      const d = drags[kind];
+      win.setBounds({ x: Math.round(d.bounds.x + (Number(message.x) || 0) - d.x), y: Math.round(d.bounds.y + (Number(message.y) || 0) - d.y), width: d.bounds.width, height: d.bounds.height });
+    } else if (message.phase === "end") {
+      delete drags[kind];
+      const [x, y] = win.getPosition();
+      updateSettings({ [KINDS[kind].x]: x, [KINDS[kind].y]: y });
+    }
   }
 
-  return { sync, signal, queue, action, destroy, KINDS, _last: () => ({ lastSignal, lastQueue }) };
+  // Resizing from the bottom-right grip; the top-left corner stays where it is.
+  function resize(sender, message) {
+    const kind = kindOf(sender);
+    if (!kind || !message) return;
+    const win = wins[kind];
+    if (message.phase === "start") {
+      resizing[kind] = { x: Number(message.x) || 0, y: Number(message.y) || 0, bounds: win.getBounds() };
+    } else if (message.phase === "move" && resizing[kind]) {
+      const r = resizing[kind];
+      const dx = (Number(message.x) || 0) - r.x, dy = (Number(message.y) || 0) - r.y;
+      let width = r.bounds.width + dx, height = r.bounds.height + dy;
+      if (kind === "halo") width = height = clamp(Math.max(width, height), SIZE_LIMITS.halo);
+      else if (kind === "queue") { height = clamp(r.bounds.height + (dx / QUEUE_RATIO + dy) / 2, SIZE_LIMITS.queue); width = Math.round(height * QUEUE_RATIO); }
+      else { width = clamp(width, SIZE_LIMITS.lyricsW); height = clamp(height, SIZE_LIMITS.lyricsH); }
+      win.setBounds({ x: r.bounds.x, y: r.bounds.y, width, height });
+    } else if (message.phase === "end" && resizing[kind]) {
+      delete resizing[kind];
+      const [width, height] = win.getSize();
+      updateSettings(sizePatch(kind, width, height));
+    }
+  }
+
+  // Grow or shrink by a factor (used by the right-click menu and the mouse wheel).
+  function scale(kind, factor) {
+    const settings = getSettings();
+    const size = sizeOf(kind, settings);
+    updateSettings(sizePatch(kind, size.width * factor, size.height * factor));
+  }
+
+  function menu(sender) {
+    const kind = kindOf(sender);
+    if (!kind || !Menu) return;
+    const settings = getSettings();
+    const def = KINDS[kind];
+    const presets = {
+      halo: [["Small", 240], ["Medium", 340], ["Large", 480]],
+      queue: [["Small", 260], ["Medium", 340], ["Large", 460]],
+      lyrics: [["Small", [520, 160]], ["Medium", [760, 220]], ["Large", [1100, 300]]],
+    }[kind];
+    const setPreset = (value) => updateSettings(Array.isArray(value) ? sizePatch(kind, value[0], value[1]) : sizePatch(kind, value, value));
+    const template = [
+      { label: def.label, enabled: false },
+      { type: "separator" },
+      { label: "Afterglow settings…", click: () => openPanel("settings") },
+      { label: "Preview window…", click: () => openPanel("preview") },
+      { type: "separator" },
+      { label: "Bigger", click: () => scale(kind, 1.15) },
+      { label: "Smaller", click: () => scale(kind, 1 / 1.15) },
+      { label: "Size", submenu: presets.map(([label, value]) => ({ label, click: () => setPreset(value) })) },
+    ];
+    if (kind === "halo") {
+      template.push({
+        label: "Shape",
+        submenu: [["circle", "Circle"], ["squircle", "Rounded square"], ["hexagon", "Hexagon"], ["diamond", "Diamond"], ["flower", "Flower"]]
+          .map(([value, label]) => ({ label, type: "radio", checked: settings.haloShape === value, click: () => updateSettings({ haloShape: value }) })),
+      });
+    }
+    if (kind === "lyrics") {
+      template.push(
+        {
+          label: "Background",
+          submenu: [["transparent", "Transparent (just lyrics)"], ["solid", "Solid colour"], ["frosted", "Frosted glass"], ["album", "Album art"], ["aurora", "Aurora glow"]]
+            .map(([value, label]) => ({ label, type: "radio", checked: settings.lyricsOutsideBg === value, click: () => updateSettings({ lyricsOutsideBg: value }) })),
+        },
+        { label: "Larger text", click: () => updateSettings({ lyricsOutsideFont: Math.min(110, settings.lyricsOutsideFont + 4) }) },
+        { label: "Smaller text", click: () => updateSettings({ lyricsOutsideFont: Math.max(16, settings.lyricsOutsideFont - 4) }) },
+      );
+    }
+    template.push(
+      { label: "Reset position", click: () => {
+        const size = sizeOf(kind, getSettings());
+        const next = defaultPosition(kind, size);
+        updateSettings({ [def.x]: next.x, [def.y]: next.y });
+      } },
+      { type: "separator" },
+      { label: "Close this window", click: () => updateSettings({ [def.flag]: false }) },
+    );
+    Menu.buildFromTemplate(template).popup({ window: wins[kind] });
+  }
+
+  function destroy() {
+    for (const kind of Object.keys(KINDS)) if (alive(kind)) wins[kind].destroy();
+    wins.halo = wins.queue = wins.lyrics = null;
+  }
+
+  return { sync, signal, queue, lyrics, action, drag, resize, menu, destroy, KINDS, sizeOf, sizePatch, _last: () => ({ lastSignal, lastQueue, lastLyrics }) };
 }
 
-module.exports = { createEntityWindows };
+module.exports = { createEntityWindows, sizeOf, sizePatch, QUEUE_RATIO };

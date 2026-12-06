@@ -56,11 +56,23 @@ const DEFAULTS = {
   haloWinX: -1,
   haloWinY: -1,
   queueEnabled: false,
-  queueX: 84,
-  queueY: 68,
+  queueX: 70,
+  queueY: 62,
   queueSize: 100,
   queueOutside: false,
   queueOutsideSize: 340,
+  lyricsOutside: false,
+  lyricsOutsideWidth: 760,
+  lyricsOutsideHeight: 220,
+  lyricsOutsideFont: 38,
+  lyricsOutsideAlign: "center",
+  lyricsOutsideBg: "transparent",
+  lyricsOutsideBgOpacity: 60,
+  lyricsOutsideTextColor: "#ffffff",
+  lyricsOutsideAccentColor: "#ff7a90",
+  lyricsOutsideBgColor: "#0b0b12",
+  lyricsWinX: -1,
+  lyricsWinY: -1,
   queueWinX: -1,
   queueWinY: -1,
   lyricsOffsetX: 0,
@@ -103,7 +115,13 @@ const LIMITS = {
   queueX: [0, 100],
   queueY: [0, 100],
   queueSize: [60, 160],
-  queueOutsideSize: [240, 560],
+  queueOutsideSize: [200, 560],
+  lyricsOutsideWidth: [320, 1600],
+  lyricsOutsideHeight: [100, 700],
+  lyricsOutsideFont: [16, 110],
+  lyricsOutsideBgOpacity: [0, 100],
+  lyricsWinX: [-1, 20000],
+  lyricsWinY: [-1, 20000],
   queueWinX: [-1, 20000],
   queueWinY: [-1, 20000],
   lyricsOffsetX: [-40, 40],
@@ -126,6 +144,8 @@ const ENUMS = {
   trackTransitionStyle: ["bloom", "card"],
   backdropStyle: ["blur", "album", "canvas", "liquid", "warp", "custom", "black"],
   haloShape: ["circle", "squircle", "hexagon", "diamond", "flower"],
+  lyricsOutsideBg: ["transparent", "solid", "frosted", "album", "aurora"],
+  lyricsOutsideAlign: ["center", "left"],
   backdropTourFocus: ["smart", "center", "corners"],
   glowStyle: GLOW_STYLES,
   glowScope: ["everywhere", "tracker"],
@@ -154,7 +174,7 @@ function clean(key, value) {
     return Math.min(hi, Math.max(lo, value));
   }
   if (ENUMS[key] && !ENUMS[key].includes(value)) return undefined;
-  if (key.startsWith("glowColor") && !/^#[0-9a-fA-F]{6}$/.test(value)) return undefined;
+  if ((key.startsWith("glowColor") || (key.startsWith("lyricsOutside") && key.endsWith("Color"))) && !/^#[0-9a-fA-F]{6}$/.test(value)) return undefined;
   return value;
 }
 

@@ -96,52 +96,185 @@
   }
 
   // -------------------------------------------------------------- Liquid melt
-  // The cover is redrawn every frame as horizontal strips that slide on slow waves, so the
-  // picture ripples and melts like paint in water instead of just being blurred. Bass deepens the waves.
-  function mountLiquid(wrap, url) {
+  // A film of oil lying over the screen. A slow flow field warps and stretches the cover underneath it,
+  // the film's thickness paints soft rainbow colours across the surface, and a highlight slides over the
+  // ripples. Bass quickens the flow and pulses brighten the sheen. WebGL does the work; if it is not
+  // available a calmer canvas version of the same idea is drawn instead.
+  const VERT = `#version 300 es
+in vec2 a; out vec2 vUv;
+void main(){ vUv = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }`;
+  const FRAG = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uArt; uniform float uHas, uTime, uAspect, uEnergy, uPulse, uK, uArtAspect;
+uniform vec3 uGlow, uGlow2;
+float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p){
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 4; i++){ v += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= .5; } return v; }
+// thickness of the oil at a point: a flow that is itself bent by a second flow
+float film(vec2 p){
+  float t = uTime;
+  vec2 q = vec2(fbm(p * .8 + vec2(0., t * .06)), fbm(p * .8 + vec2(5.2, 1.3) - vec2(t * .05, 0.)));
+  vec2 r = vec2(fbm(p * 1.0 + 1.8 * q + vec2(1.7, 9.2) + t * .04), fbm(p * 1.0 + 1.8 * q + vec2(8.3, 2.8) - t * .035));
+  return fbm(p * .9 + 2.0 * r + vec2(t * .03, -t * .025));
+}
+vec3 rainbow(float x){ return .5 + .5 * cos(6.28318 * (x + vec3(0., .33, .67))); }
+void main(){
+  vec2 uv = vUv;
+  vec2 p = (uv - .5) * vec2(uAspect, 1.) * .85;
+  float e = .02;
+  float h = film(p);
+  vec2 g = vec2(film(p + vec2(e, 0.)) - h, film(p + vec2(0., e)) - h) / e;
+  vec3 n = normalize(vec3(-g * (.42 + uEnergy * .25), 1.));
+  // the cover seen through the moving oil
+  vec2 cuv = uv - .5; cuv.x *= uAspect / max(uArtAspect, .2); cuv *= .62;
+  cuv = cuv * (1. + .18 * (h - .5)) + .5;
+  cuv += g * (.03 + .018 * uEnergy) * (.4 + uK);
+  vec3 art = uHas > .5 ? texture(uArt, clamp(cuv, .001, .999), 1.5).rgb : mix(uGlow, uGlow2, uv.y) * .6;
+  art = mix(art, vec3(dot(art, vec3(.299, .587, .114))), .12);
+  // soft rainbow colours that a thin oil film throws, mixed with the cover's own palette
+  float thick = h * 1.7 + length(g) * .2 + uTime * .015;
+  vec3 irid = rainbow(thick);
+  irid = mix(irid, mix(uGlow, uGlow2, .5 + .5 * sin(thick * 6.28)), .6);
+  float edge = smoothstep(.02, .7, length(g));
+  vec3 col = art * (.62 + .2 * h);
+  col = mix(col, col * (.6 + irid * .9), (.3 + .38 * edge) * uK);
+  col += irid * edge * .1 * uK;
+  // a sliding highlight across the ripples
+  vec3 L = normalize(vec3(-.45 + .25 * sin(uTime * .21), .55, .7));
+  float spec = pow(max(dot(n, L), 0.), 46.) * (.5 + uPulse * .7);
+  float spec2 = pow(max(dot(n, normalize(vec3(.5, -.4, .75))), 0.), 22.) * .22;
+  col += (spec * vec3(1., .97, .92) + spec2 * mix(uGlow2, vec3(1.), .5)) * (.35 + .65 * uK);
+  col *= 1. - .35 * smoothstep(.4, 1.1, length(uv - .5) * 1.5);
+  o = vec4(col, 1.);
+}`;
+
+  function glProgram(gl) {
+    const make = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, make(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, make(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    return prog;
+  }
+
+  function mountLiquidGL(wrap, url) {
+    const canvas = document.createElement("canvas");
+    canvas.className = "liveCanvas liquidCanvas";
+    const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power", preserveDrawingBuffer: false });
+    if (!gl) return false;
+    let prog;
+    try { prog = glProgram(gl); } catch (error) { console.warn("Liquid melt shader failed", error); return false; }
+    wrap.appendChild(canvas);
+    gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, "a");
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const U = {};
+    for (const name of ["uArt", "uHas", "uTime", "uAspect", "uEnergy", "uPulse", "uK", "uArtAspect", "uGlow", "uGlow2"]) U[name] = gl.getUniformLocation(prog, name);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([10, 10, 14, 255]));
+    let has = 0, artAspect = 1;
+    if (url) {
+      const art = new Image();
+      art.crossOrigin = "anonymous";
+      art.onload = () => {
+        try {
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+          artAspect = (art.naturalWidth || 1) / (art.naturalHeight || 1);
+          has = 1;
+        } catch (error) { console.warn("Liquid melt could not use the cover", error); }
+      };
+      art.src = url;
+    }
+    let phase = 0, swell = 0, last = performance.now(), frame = 0, skip = false;
+    const norm = (c) => c.map((v) => v / 255);
+    const draw = (now) => {
+      const t = now / 1000;
+      const s = signals(t);
+      const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
+      swell += ((s.energy * .8 + s.pulse * .5 + s.drop) - swell) * Math.min(1, dt * 5);
+      // calm by default, quicker when the music is
+      phase += dt * (.55 + swell * 1.4 + s.flow * .5) * (.5 + s.k);
+      const battery = document.body.dataset.performance === "battery";
+      const scale = battery ? .4 : .6;
+      const w = Math.max(2, Math.round(canvas.clientWidth * scale)), h = Math.max(2, Math.round(canvas.clientHeight * scale));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      gl.viewport(0, 0, w, h);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.uniform1i(U.uArt, 0); gl.uniform1f(U.uHas, has); gl.uniform1f(U.uTime, phase);
+      gl.uniform1f(U.uAspect, w / h); gl.uniform1f(U.uEnergy, Math.min(1.5, swell)); gl.uniform1f(U.uPulse, Math.min(1, s.pulse));
+      gl.uniform1f(U.uK, .25 + s.k * .9); gl.uniform1f(U.uArtAspect, artAspect);
+      gl.uniform3fv(U.uGlow, norm(colour("--glow", "255,120,140"))); gl.uniform3fv(U.uGlow2, norm(colour("--glow2", "120,160,255")));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+    const tick = (now) => {
+      if (!canvas.isConnected) return;
+      frame = requestAnimationFrame(tick);
+      if (document.hidden) { last = now; return; }
+      if (document.body.dataset.performance === "battery") { skip = !skip; if (skip) return; }
+      draw(now);
+    };
+    canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); cancelAnimationFrame(frame); });
+    if (reduced()) { requestAnimationFrame((now) => { phase = 3; draw(now); }); return true; }
+    frame = requestAnimationFrame(tick);
+    return true;
+  }
+
+  // Calmer fallback: the cover, blurred and slowly turning in a few overlapping layers.
+  function mountLiquidCanvas(wrap, url) {
     const canvas = document.createElement("canvas");
     canvas.className = "liveCanvas liquidCanvas";
     wrap.appendChild(canvas);
     const art = new Image();
     let ready = false;
     art.onload = () => { ready = true; };
-    art.src = url;
-    const buffer = document.createElement("canvas");
-    buffer.width = 256; buffer.height = 160;
-    const bctx = buffer.getContext("2d");
+    if (url) art.src = url;
     let swell = 0;
     runLoop(canvas, (ctx, w, h, dpr, t, dt) => {
       const s = signals(t);
       const glow = colour("--glow", "255,120,140"), glow2 = colour("--glow2", "120,160,255");
       swell += ((s.energy * .8 + s.pulse * .6 + s.drop) - swell) * Math.min(1, dt * 6);
-      const BW = buffer.width, BH = buffer.height;
-      bctx.globalCompositeOperation = "source-over";
-      bctx.fillStyle = "#05050a"; bctx.fillRect(0, 0, BW, BH);
+      ctx.fillStyle = "#05050a"; ctx.fillRect(0, 0, w, h);
       if (ready) {
-        const zoom = 1.9 + Math.sin(t * .11) * .25;
-        const side = Math.max(BW, BH) * zoom;
-        const panX = Math.sin(t * .07) * side * .12, panY = Math.cos(t * .05) * side * .12;
-        const amp = (7 + swell * 16) * (.4 + s.k * .9);
-        const rows = 80, rowH = BH / rows;
-        for (let r = 0; r < rows; r++) {
-          const y = r * rowH;
-          const wave = Math.sin(y * .045 + t * .8) + .6 * Math.sin(y * .11 - t * 1.25) + .35 * Math.sin(y * .23 + t * 2.1);
-          const shift = wave * amp;
-          const syTop = (y / BH) * art.naturalHeight / zoom + art.naturalHeight * (.5 - .5 / zoom) + (panY / side) * art.naturalHeight;
-          const sx = art.naturalWidth * (.5 - .5 / zoom) + (panX / side) * art.naturalWidth;
-          bctx.drawImage(art, sx, syTop, art.naturalWidth / zoom, Math.max(1, art.naturalHeight / zoom * (rowH / BH) * 1.15), shift - 8, y, BW + 16, rowH + 1);
+        ctx.filter = `blur(${Math.round(22 * dpr)}px) saturate(1.3)`;
+        const side = Math.max(w, h) * 1.5;
+        for (let i = 0; i < 3; i++) {
+          ctx.save();
+          ctx.globalAlpha = i === 0 ? 1 : .45;
+          ctx.translate(w / 2 + Math.sin(t * (.05 + i * .03) + i) * w * .12, h / 2 + Math.cos(t * (.04 + i * .035) + i * 2) * h * .12);
+          ctx.rotate(Math.sin(t * .03 * (i + 1)) * .5 + i * 1.1);
+          ctx.drawImage(art, -side / 2, -side / 2, side, side);
+          ctx.restore();
         }
+        ctx.filter = "none";
       }
-      // slow colour-matched pools of light that swell with the music
-      bctx.globalCompositeOperation = "screen";
-      [[.25 + Math.sin(t * .13) * .12, .3 + Math.cos(t * .17) * .15, glow], [.75 + Math.cos(t * .11) * .12, .7 + Math.sin(t * .15) * .12, glow2]].forEach(([fx, fy, c]) => {
-        const g = bctx.createRadialGradient(fx * BW, fy * BH, 0, fx * BW, fy * BH, BH * (.55 + swell * .2));
-        g.addColorStop(0, rgba(c, .3 * s.k)); g.addColorStop(1, rgba(c, 0));
-        bctx.fillStyle = g; bctx.fillRect(0, 0, BW, BH);
+      ctx.globalCompositeOperation = "screen";
+      [[.3 + Math.sin(t * .13) * .15, .35, glow], [.72 + Math.cos(t * .11) * .15, .7, glow2]].forEach(([fx, fy, c]) => {
+        const g = ctx.createRadialGradient(fx * w, fy * h, 0, fx * w, fy * h, h * (.6 + swell * .25));
+        g.addColorStop(0, rgba(c, .25 * s.k)); g.addColorStop(1, rgba(c, 0));
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
       });
-      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(buffer, 0, 0, w, h);
+      ctx.globalCompositeOperation = "source-over";
     });
+  }
+
+  function mountLiquid(wrap, url) {
+    if (!mountLiquidGL(wrap, url)) mountLiquidCanvas(wrap, url);
   }
 
   window.BackdropLive = {

@@ -44,8 +44,8 @@
       document.documentElement.style.setProperty("--lyr-oy", (stage.clientHeight * oy / 100).toFixed(1) + "px");
     }
     // Mini queue
-    mqBox.style.left = (settings.queueX ?? 84) + "%";
-    mqBox.style.top = (settings.queueY ?? 68) + "%";
+    mqBox.style.left = (settings.queueX ?? 70) + "%";
+    mqBox.style.top = (settings.queueY ?? 62) + "%";
     mqBox.style.setProperty("--mq-size", Math.round(340 * (settings.queueSize || 100) / 100) + "px");
     if (settings.queueEnabled || settings.queueOutside) ensureQueue();
   }
@@ -66,14 +66,13 @@
     image.src = url;
   }
 
-  let lastFrame = performance.now(), lastSend = 0;
+  let lastFrame = performance.now();
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(.1, (now - lastFrame) / 1000); lastFrame = now;
     if (document.hidden) return;
-    const outside = !!(settings.haloOutside || settings.queueOutside);
     const insideHalo = document.body.classList.contains("halo-on") && document.body.dataset.view === "lyrics";
-    if (!insideHalo && !outside) return;
+    if (!insideHalo) return;
     const t = now / 1000;
     const sig = live().signals(t);
     if (insideHalo) {
@@ -88,17 +87,42 @@
         cover: settings.haloCover !== false, art, glow: live().colour("--glow", "255,120,140"), glow2: live().colour("--glow2", "120,160,255"),
       }, sig);
     }
-    if (outside && now - lastSend > 33) {
-      lastSend = now;
-      ensureArt();
-      window.tracker.sendEntitySignal({
-        bands: Array.from(sig.bands, (v) => Math.round(v * 100) / 100),
-        flow: +sig.flow.toFixed(3), pulse: +sig.pulse.toFixed(3), impact: +sig.impact.toFixed(3), drop: +sig.drop.toFixed(3), energy: +sig.energy.toFixed(3),
-        glow: live().colour("--glow", "255,120,140"), glow2: live().colour("--glow2", "120,160,255"), art: artUrl,
-      });
-    }
   }
+  // Floating windows are fed from a timer so they keep moving even when Afterglow's own window is hidden.
+  setInterval(() => {
+    if (!settings.haloOutside) return;
+    const sig = live().signals(performance.now() / 1000);
+    ensureArt();
+    window.tracker.sendEntitySignal({
+      bands: Array.from(sig.bands, (v) => Math.round(v * 100) / 100),
+      flow: +sig.flow.toFixed(3), pulse: +sig.pulse.toFixed(3), impact: +sig.impact.toFixed(3), drop: +sig.drop.toFixed(3), energy: +sig.energy.toFixed(3),
+      glow: live().colour("--glow", "255,120,140"), glow2: live().colour("--glow2", "120,160,255"), art: artUrl,
+    });
+  }, 33);
   requestAnimationFrame(frame);
+
+  // ---------------------------------------------------------------- floating lyrics
+  // Sent when the line changes and about once a second after that, so the window can re-sync its own clock.
+  let lyricsKey = "", lyricsSentAt = 0;
+  setInterval(() => {
+    if (!settings.lyricsOutside || typeof window.floatingLyricsSnapshot !== "function") return;
+    const snap = window.floatingLyricsSnapshot();
+    const key = [snap.track, snap.idx, snap.cur?.text, snap.playing, snap.idle].join("|");
+    const now = Date.now();
+    if (key === lyricsKey && now - lyricsSentAt < 1000) return;
+    lyricsKey = key; lyricsSentAt = now;
+    ensureArt();
+    window.tracker.sendEntityLyrics({ ...snap, art: artUrl, glow: live().colour("--glow", "255,120,140"), glow2: live().colour("--glow2", "120,160,255") });
+  }, 100);
+  // Send the current line straight away when the window is first opened.
+  const resendLyrics = () => { lyricsKey = ""; };
+  window.tracker.onEntityNeedsState?.(resendLyrics);
+
+  // Right-click menus on the floating windows open these panels.
+  window.tracker.onOpenPanel?.((which) => {
+    if (which === "preview") { if (typeof openPreviewWindow === "function") openPreviewWindow(); }
+    else if (typeof openSettings === "function") openSettings();
+  });
 
   // ---------------------------------------------------------------- mini queue
   const State = window.MiniQueueState;
@@ -178,19 +202,25 @@
   // Drag the mini queue around inside the lyrics view (grab the CD or the title).
   let drag = null;
   mqBox.addEventListener("pointerdown", (event) => {
-    if (!event.target.closest(".mq-cd, .mq-title")) return;
-    drag = { x: event.clientX, y: event.clientY, left: parseFloat(mqBox.style.left) || 84, top: parseFloat(mqBox.style.top) || 68 };
+    if (!event.target.closest(".mq-cd")) return;
+    drag = { moved: false, x: event.clientX, y: event.clientY, left: parseFloat(mqBox.style.left) || 70, top: parseFloat(mqBox.style.top) || 62 };
     mqBox.setPointerCapture(event.pointerId);
   });
   mqBox.addEventListener("pointermove", (event) => {
     if (!drag) return;
-    const x = Math.max(4, Math.min(96, drag.left + (event.clientX - drag.x) / window.innerWidth * 100));
-    const y = Math.max(4, Math.min(96, drag.top + (event.clientY - drag.y) / window.innerHeight * 100));
+    if (Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y) > 5) drag.moved = true;
+    // keep the whole queue (disc and names) on screen
+    const hx = Math.min(48, mqBox.offsetWidth / 2 / window.innerWidth * 100), hy = Math.min(48, mqBox.offsetHeight / 2 / window.innerHeight * 100);
+    const x = Math.max(hx, Math.min(100 - hx, drag.left + (event.clientX - drag.x) / window.innerWidth * 100));
+    const y = Math.max(hy, Math.min(100 - hy, drag.top + (event.clientY - drag.y) / window.innerHeight * 100));
     mqBox.style.left = x + "%"; mqBox.style.top = y + "%";
     drag.next = { x, y };
   });
+  let swallowClick = false;
   mqBox.addEventListener("pointerup", () => {
-    if (drag?.next) window.tracker.setSettings({ queueX: Math.round(drag.next.x), queueY: Math.round(drag.next.y) });
+    if (drag?.next && drag.moved) { swallowClick = true; window.tracker.setSettings({ queueX: Math.round(drag.next.x), queueY: Math.round(drag.next.y) }); }
     drag = null;
   });
+  // A drag of the disc moves it; only a plain click plays or pauses.
+  mqBox.addEventListener("click", (event) => { if (swallowClick) { event.stopPropagation(); event.preventDefault(); swallowClick = false; } }, true);
 })();

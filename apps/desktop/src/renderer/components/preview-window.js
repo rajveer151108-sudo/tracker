@@ -10,6 +10,7 @@
     ["Lyrics", ["lyricsLayout", "lyricsFont", "lyricsSize", "lyricsOffsetX", "lyricsOffsetY"]],
     ["Halo ring", ["haloEnabled", "haloShape", "haloSize", "haloIntensity", "haloCover", "haloCutLyrics", "haloOutside", "haloOutsideSize"]],
     ["Mini queue", ["queueEnabled", "queueSize", "queueOutside", "queueOutsideSize"]],
+    ["Floating lyrics", ["lyricsOutside", "lyricsOutsideBg", "lyricsOutsideBgOpacity", "lyricsOutsideFont", "lyricsOutsideWidth", "lyricsOutsideHeight", "lyricsOutsideTextColor", "lyricsOutsideAccentColor", "lyricsOutsideBgColor"]],
   ];
   const SAMPLE = ["we keep driving where the signals go", "hold the static, let it glow", "say my name before", "the morning breaks"];
   const FONTS = { sans: 'ui-sans-serif, system-ui, -apple-system, sans-serif', serif: 'ui-serif, Georgia, "Times New Roman", serif', round: 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif' };
@@ -19,11 +20,12 @@
   let rootEl = null, screen = null, bdBox = null, glowEl = null, canvas = null, lyricsEl = null, queueEl = null, queueView = null, wrapEl = null;
   let halo = null, raf = 0, k = 1, last = 0, bdKey = "", art = null, artUrl = "";
   let drag = null, pending = {}, pendingTimer = 0;
+  const handles = {};
   const syncers = {};
 
   const W = () => window.innerWidth, H = () => window.innerHeight;
   const stageSize = () => { const s = $("stage"); return { w: s?.clientWidth || W(), h: s?.clientHeight || H() * .78 }; };
-  const FALLBACK = { haloX: 50, haloY: 36, haloSize: 16, haloIntensity: 70, lyricsOffsetX: 0, lyricsOffsetY: 0, queueX: 84, queueY: 68, queueSize: 100,
+  const FALLBACK = { haloX: 50, haloY: 36, haloSize: 16, haloIntensity: 70, lyricsOffsetX: 0, lyricsOffsetY: 0, queueX: 70, queueY: 62, queueSize: 100,
     backdropOpacity: 60, backdropLive: 70, lyricsSize: 72, glowThickness: 100, glowStrength: 100, haloShape: "circle", haloOutsideSize: 340, queueOutsideSize: 340 };
   const live = (key) => { const v = key in pending ? pending[key] : settings[key]; return v === undefined || v === null ? FALLBACK[key] : v; };
   function push(key, value) {
@@ -64,6 +66,11 @@
       input.addEventListener("input", () => { out.textContent = input.value + (def.unit || ""); push(def.key, Number(input.value)); });
       box.append(input, out); row.appendChild(box);
       syncers[def.key] = (v) => { if (document.activeElement !== input) input.value = v; out.textContent = v + (def.unit || ""); };
+    } else if (def.type === "color") {
+      const input = document.createElement("input"); input.type = "color"; input.className = "colorIn";
+      input.addEventListener("input", () => push(def.key, input.value));
+      row.appendChild(input);
+      syncers[def.key] = (v) => { if (document.activeElement !== input && /^#[0-9a-fA-F]{6}$/.test(v || "")) input.value = v; };
     } else return null;
     return row;
   }
@@ -85,6 +92,10 @@
     SAMPLE.forEach((text, i) => lyricsEl.appendChild(el("div", "pvLine" + (i === 2 ? " is-active" : ""), text)));
     queueEl = el("div", "pvQueue");
     screen.append(bdBox, glowEl, canvas, lyricsEl, queueEl);
+    for (const kind of ["halo", "queue", "lyrics"]) {
+      const h = el("div", "pvHandle"); h.dataset.handle = kind; h.title = "Drag to resize";
+      handles[kind] = h; screen.appendChild(h);
+    }
     frame.appendChild(screen);
     wrapEl.appendChild(frame);
     const side = el("div", "pvControls");
@@ -99,7 +110,7 @@
     }
     const reset = el("button", "btn pvReset", "Reset positions"); reset.type = "button";
     reset.addEventListener("click", () => {
-      window.tracker.setSettings({ lyricsOffsetX: 0, lyricsOffsetY: 0, haloX: 50, haloY: 36, queueX: 84, queueY: 68, haloWinX: -1, haloWinY: -1, queueWinX: -1, queueWinY: -1 });
+      window.tracker.setSettings({ lyricsOffsetX: 0, lyricsOffsetY: 0, haloX: 50, haloY: 36, queueX: 70, queueY: 62, haloWinX: -1, haloWinY: -1, queueWinX: -1, queueWinY: -1 });
     });
     side.appendChild(reset);
     body.append(wrapEl, side);
@@ -130,6 +141,8 @@
     screen.style.transform = `scale(${k})`;
     screen.parentElement.style.width = Math.round(W() * k) + "px"; screen.parentElement.style.height = Math.round(H() * k) + "px";
   }
+  const queueCentre = () => ({ x: W() * live("queueX") / 100, y: H() * live("queueY") / 100 });
+  const lyricsCentre = () => { const sr = screen.getBoundingClientRect(), b = lyricsEl.getBoundingClientRect(); return { x: (b.left + b.width / 2 - sr.left) / k, y: (b.top + b.height / 2 - sr.top) / k }; };
   const haloCenter = () => ({ x: W() * live("haloX") / 100, y: H() * live("haloY") / 100, r: Math.min(W(), H()) * live("haloSize") / 100 });
   function toScreen(event) {
     const rect = screen.getBoundingClientRect();
@@ -138,8 +151,13 @@
   function onDown(event) {
     const p = toScreen(event);
     const h = haloCenter();
-    if (event.target.closest(".mq-btn, .mq-item")) return;
-    if (event.target.closest(".pvQueue")) {
+    const handle = event.target.closest(".pvHandle");
+    if (handle) {
+      const kind = handle.dataset.handle;
+      const start = { halo: live("haloSize"), queue: live("queueSize"), lyrics: live("lyricsSize") }[kind];
+      const origin = kind === "halo" ? { x: h.x, y: h.y } : kind === "queue" ? queueCentre() : lyricsCentre();
+      drag = { kind: "size-" + kind, p, start, origin, d0: Math.max(8, Math.hypot(p.x - origin.x, p.y - origin.y)) };
+    } else if (event.target.closest(".pvQueue")) {
       drag = { kind: "queue", p, x: live("queueX"), y: live("queueY") };
     } else if (Math.hypot(p.x - h.x, p.y - h.y) < h.r * 1.25 || (!event.target.closest(".pvLyrics") && Math.hypot(p.x - h.x, p.y - h.y) < h.r * 1.9)) {
       drag = { kind: "halo", p, x: live("haloX"), y: live("haloY") };
@@ -154,13 +172,25 @@
     const p = toScreen(event);
     if (!drag) {
       const h = haloCenter();
+      if (event.target.closest(".pvHandle")) { screen.style.cursor = "nwse-resize"; return; }
       const over = event.target.closest(".pvQueue") || event.target.closest(".pvLyrics") || Math.hypot(p.x - h.x, p.y - h.y) < h.r * 1.9;
       screen.style.cursor = over ? "grab" : "default";
       return;
     }
     const dx = p.x - drag.p.x, dy = p.y - drag.p.y;
+    if (drag.kind.startsWith("size-")) {
+      const ratio = Math.hypot(p.x - drag.origin.x, p.y - drag.origin.y) / drag.d0;
+      if (drag.kind === "size-halo") push("haloSize", Math.round(clamp(drag.start * ratio, 6, 40)));
+      else if (drag.kind === "size-queue") push("queueSize", Math.round(clamp(drag.start * ratio / 5, 12, 32)) * 5);
+      else push("lyricsSize", Math.round(clamp(drag.start * ratio / 2, 9, 80)) * 2);
+      refreshSyncers();
+      return;
+    }
     if (drag.kind === "halo") { push("haloX", Math.round(clamp(drag.x + dx / W() * 100, 0, 100))); push("haloY", Math.round(clamp(drag.y + dy / H() * 100, 0, 100))); }
-    else if (drag.kind === "queue") { push("queueX", Math.round(clamp(drag.x + dx / W() * 100, 2, 98))); push("queueY", Math.round(clamp(drag.y + dy / H() * 100, 2, 98))); }
+    else if (drag.kind === "queue") {
+      const qs = 340 * (live("queueSize") ?? 100) / 100, hx = Math.min(48, qs * .875 / W() * 100), hy = Math.min(48, qs * .5 / H() * 100);
+      push("queueX", Math.round(clamp(drag.x + dx / W() * 100, hx, 100 - hx))); push("queueY", Math.round(clamp(drag.y + dy / H() * 100, hy, 100 - hy)));
+    }
     else { const s = stageSize(); push("lyricsOffsetX", Math.round(clamp(drag.x + dx / s.w * 100, -40, 40))); push("lyricsOffsetY", Math.round(clamp(drag.y + dy / s.h * 100, -40, 40))); }
     refreshSyncers();
   }
@@ -258,6 +288,20 @@
     queueEl.style.setProperty("--mq-size", Math.round(340 * (live("queueSize") ?? 100) / 100) + "px");
     queueEl.style.opacity = live("queueEnabled") ? "1" : ".3";
     queueView.update({ items, index: live_q?.items?.length ? live_q.index : 1, playing: true, glow });
+
+    // resize handles: one on the ring, one on the queue's corner, one on the lyric box's corner
+    const place = (kind, x, y, visible) => {
+      const hd = handles[kind]; if (!hd) return;
+      hd.style.left = x + "px"; hd.style.top = y + "px";
+      hd.style.setProperty("--k", String(k));
+      hd.style.display = visible ? "block" : "none";
+    };
+    const d = h.r * 1.5 * Math.SQRT1_2;
+    place("halo", h.x + d, h.y + d, enabled);
+    const qs = 340 * (live("queueSize") ?? 100) / 100, qc = queueCentre();
+    place("queue", qc.x + qs * .74, qc.y + qs * .5, !!live("queueEnabled"));
+    const lb = lyricsEl.getBoundingClientRect(), sr2 = screen.getBoundingClientRect();
+    place("lyrics", (lb.right - sr2.left) / k, (lb.bottom - sr2.top) / k, true);
   }
 
   function refreshSyncers() { for (const [key, fn] of Object.entries(syncers)) fn(live(key)); }

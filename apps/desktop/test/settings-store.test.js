@@ -312,3 +312,19 @@ test("a saved Halo ring background style migrates to the Halo ring entity", () =
     fs.rmSync(userData, { recursive: true, force: true });
   }
 });
+
+test("floating lyrics settings validate colours, size and background", () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-settings-"));
+  try {
+    const store = createSettingsStore({ getPath: () => userData });
+    assert.equal(store.load().lyricsOutside, false);
+    store.update({ lyricsOutside: true, lyricsOutsideBg: "frosted", lyricsOutsideTextColor: "#112233", lyricsOutsideWidth: 99999, lyricsOutsideAccentColor: "red" });
+    const next = store.get();
+    assert.equal(next.lyricsOutsideBg, "frosted");
+    assert.equal(next.lyricsOutsideTextColor, "#112233");
+    assert.equal(next.lyricsOutsideWidth, 1600);
+    assert.equal(next.lyricsOutsideAccentColor, "#ff7a90");
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});

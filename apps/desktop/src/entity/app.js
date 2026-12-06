@@ -1,19 +1,148 @@
-// Floating Halo ring / mini queue window (outside Afterglow).
+// Floating windows outside Afterglow: Halo ring, mini queue, lyrics box.
 (() => {
-  const kind = new URLSearchParams(location.search).get("kind") === "queue" ? "queue" : "halo";
+  const param = new URLSearchParams(location.search).get("kind");
+  const kind = param === "queue" || param === "lyrics" ? param : "halo";
   document.body.dataset.kind = kind;
   const num = (value, fallback) => (Number.isFinite(value) ? value : fallback);
 
+  // ------------------------------------------------------------------ moving, resizing, right-click
+  // The window is moved by hand (not a native drag region) so right-clicks and clicks still reach the page.
+  (() => {
+    let down = null, dragging = false, swallow = false, resizing = false;
+    window.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      if (event.target.closest("#grip")) {
+        resizing = true;
+        event.target.setPointerCapture?.(event.pointerId);
+        window.entity.resize("start", event.screenX, event.screenY);
+        event.preventDefault();
+        return;
+      }
+      down = { x: event.screenX, y: event.screenY, id: event.pointerId, target: event.target };
+      dragging = false;
+    });
+    window.addEventListener("pointermove", (event) => {
+      if (resizing) { window.entity.resize("move", event.screenX, event.screenY); return; }
+      if (!down) return;
+      if (!dragging && Math.hypot(event.screenX - down.x, event.screenY - down.y) > 4) {
+        dragging = true;
+        try { down.target.setPointerCapture?.(down.id); } catch {}
+        window.entity.drag("start", down.x, down.y);
+      }
+      if (dragging) window.entity.drag("move", event.screenX, event.screenY);
+    });
+    const finish = (event) => {
+      if (resizing) { resizing = false; window.entity.resize("end", event.screenX, event.screenY); return; }
+      if (down && dragging) { window.entity.drag("end", event.screenX, event.screenY); swallow = true; setTimeout(() => { swallow = false; }, 60); }
+      down = null; dragging = false;
+    };
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+    // A drag moves the window; it must not also press whatever it started on.
+    window.addEventListener("click", (event) => { if (swallow) { event.stopPropagation(); event.preventDefault(); } }, true);
+    window.addEventListener("contextmenu", (event) => { event.preventDefault(); window.entity.menu(); });
+  })();
+
+  // ------------------------------------------------------------------ mini queue
   if (kind === "queue") {
     const box = document.getElementById("entityQueue");
     box.hidden = false;
     const view = window.MiniQueueView.create(box, (action, index) => window.entity.action(action, index));
-    const fit = () => box.style.setProperty("--mq-size", Math.min(window.innerWidth, window.innerHeight) + "px");
+    const fit = () => box.style.setProperty("--mq-size", Math.min(window.innerHeight, window.innerWidth / 1.75) + "px");
     fit(); window.addEventListener("resize", fit);
     window.entity.onQueue((state) => view.update(state));
     return;
   }
 
+  // ------------------------------------------------------------------ lyrics box
+  if (kind === "lyrics") {
+    const root = document.getElementById("entityLyrics");
+    root.hidden = false;
+    const textBox = root.querySelector(".ly-text");
+    const prevEl = root.querySelector(".ly-prev"), curEl = root.querySelector(".ly-cur"), nextEl = root.querySelector(".ly-next");
+    const artEl = root.querySelector(".ly-art");
+    let config = { bg: "transparent", bgOpacity: 60, font: 38, align: "center", textColor: "#ffffff", accentColor: "#ff7a90", bgColor: "#0b0b12" };
+    let state = null, builtKey = "", wordEls = [], fitScale = 1, lastP = [];
+    const FAMILY = { sans: 'ui-sans-serif, system-ui, -apple-system, sans-serif', serif: 'ui-serif, Georgia, "Times New Roman", serif', round: 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif' };
+
+    function applyConfig() {
+      root.dataset.bg = config.bg || "transparent";
+      root.style.setProperty("--ly-text", config.textColor || "#ffffff");
+      root.style.setProperty("--ly-accent", config.accentColor || "#ff7a90");
+      root.style.setProperty("--ly-bg", config.bgColor || "#0b0b12");
+      root.style.setProperty("--ly-op", String(num(config.bgOpacity, 60) / 100));
+      root.style.setProperty("--ly-align", config.align === "left" ? "left" : "center");
+      textBox.style.fontFamily = FAMILY[config.fontFamily] || FAMILY.sans;
+      root.style.setProperty("--ly-font", num(config.font, 38) * fitScale + "px");
+    }
+
+    // Shrink the text until all three lines sit inside the window.
+    function fitText() {
+      fitScale = 1;
+      applyConfig();
+      for (let i = 0; i < 9 && textBox.scrollHeight > textBox.clientHeight + 1 && fitScale > .4; i++) {
+        fitScale -= .07;
+        root.style.setProperty("--ly-font", num(config.font, 38) * fitScale + "px");
+      }
+    }
+
+    function build() {
+      const cur = state?.cur;
+      prevEl.textContent = state?.prev || "";
+      nextEl.textContent = state?.next || "";
+      curEl.replaceChildren();
+      wordEls = [];
+      lastP = [];
+      curEl.classList.remove("ly-idle");
+      if (!cur) {
+        curEl.textContent = state?.idle || "♪";
+        curEl.classList.add("ly-idle");
+      } else {
+        const words = Array.isArray(cur.words) && cur.words.length ? cur.words : [{ text: cur.text, t: cur.t, end: cur.end }];
+        words.forEach((word, i) => {
+          const span = document.createElement("span");
+          span.className = "w pending";
+          span.textContent = word.text + (i < words.length - 1 ? " " : "");
+          curEl.appendChild(span);
+          wordEls.push({ el: span, t: word.t, end: Math.max(word.t + .05, word.end) });
+        });
+      }
+      // replay the entrance
+      curEl.style.animation = "none"; void curEl.offsetWidth; curEl.style.animation = "";
+      fitText();
+    }
+
+    window.entity.onConfig((next) => { config = { ...config, ...next }; applyConfig(); fitText(); });
+    window.entity.onLyrics((next) => {
+      const key = [next.track, next.idx, next.cur?.text, next.prev, next.next].join("|");
+      state = next;
+      if (next.glow) root.style.setProperty("--g1", next.glow.join(","));
+      if (next.glow2) root.style.setProperty("--g2", next.glow2.join(","));
+      if (next.art !== undefined && artEl.getAttribute("src") !== (next.art || "")) { if (next.art) artEl.src = next.art; else artEl.removeAttribute("src"); }
+      if (key !== builtKey) { builtKey = key; build(); }
+    });
+
+    function frame() {
+      requestAnimationFrame(frame);
+      if (!state?.cur || !wordEls.length) return;
+      const t = state.t + (state.playing ? (Date.now() - state.wall) / 1000 : 0);
+      for (let i = 0; i < wordEls.length; i++) {
+        const w = wordEls[i];
+        const p = t >= w.end ? 1 : t <= w.t ? 0 : (t - w.t) / (w.end - w.t);
+        if (lastP[i] === p) continue;
+        lastP[i] = p;
+        if (p >= 1) { w.el.classList.add("sung"); w.el.classList.remove("pending"); w.el.style.removeProperty("--p"); }
+        else if (p <= 0) { w.el.classList.add("pending"); w.el.classList.remove("sung"); w.el.style.removeProperty("--p"); }
+        else { w.el.classList.remove("sung", "pending"); w.el.style.setProperty("--p", p.toFixed(3)); }
+      }
+    }
+    requestAnimationFrame(frame);
+    window.addEventListener("resize", fitText);
+    applyConfig();
+    return;
+  }
+
+  // ------------------------------------------------------------------ halo ring
   const canvas = document.getElementById("entityHalo");
   canvas.hidden = false;
   const ctx = canvas.getContext("2d");
@@ -40,11 +169,11 @@
     ctx.clearRect(0, 0, w, h);
     const fresh = now - signalAt < 600;
     const t = now / 1000;
-    const bands = fresh ? sig.bands : sig.bands.map((_, i) => Math.max(0, .14 + .12 * Math.sin(t * 1.3 + i * .5) * Math.sin(t * .7 + i * .21)));
+    const bands = fresh ? sig.bands : sig.bands.map((_, i) => Math.max(0, .3 + .26 * Math.sin(t * 2.1 + i * .5) * Math.sin(t * .9 + i * .21)));
     halo.draw(ctx, w, h, dpr, dt, {
       cx: w / 2, cy: h / 2, R: Math.min(w, h) * .235, shape: config.haloShape || "circle", k: num(config.haloIntensity, 70) / 100,
-      cover: config.haloCover !== false, art, glow: sig.glow, glow2: sig.glow2,
-    }, { bands, flow: fresh ? sig.flow : .2, pulse: fresh ? sig.pulse : 0, impact: fresh ? sig.impact : 0, drop: fresh ? sig.drop : 0, energy: fresh ? sig.energy : 0 });
+      cover: config.haloCover !== false, art, glow: sig.glow, glow2: sig.glow2, window: true,
+    }, { bands, flow: fresh ? sig.flow : .35, pulse: fresh ? sig.pulse : Math.max(0, Math.sin(t * 3)) * .4, impact: fresh ? sig.impact : 0, drop: fresh ? sig.drop : 0, energy: fresh ? sig.energy : 0 });
   }
   requestAnimationFrame(frame);
 })();

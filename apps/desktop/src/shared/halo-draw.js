@@ -54,7 +54,18 @@
       wasHit = hit;
       for (let i = ripples.length - 1; i >= 0; i--) { ripples[i].age += dt; if (ripples[i].age > 1.5) ripples.splice(i, 1); }
 
-      ctx.globalCompositeOperation = "lighter";
+      // Floating windows sit on any desktop, so they get a soft dark backing and normal blending
+      // (additive light vanishes on a bright wallpaper).
+      if (cfg.window) {
+        ctx.globalCompositeOperation = "source-over";
+        const back = ctx.createRadialGradient(cx, cy, R * .8, cx, cy, R * 2.35);
+        back.addColorStop(0, "rgba(6,6,12,.62)");
+        back.addColorStop(.6, "rgba(6,6,12,.3)");
+        back.addColorStop(1, "rgba(6,6,12,0)");
+        ctx.fillStyle = back;
+        ctx.fillRect(cx - R * 2.4, cy - R * 2.4, R * 4.8, R * 4.8);
+      }
+      ctx.globalCompositeOperation = cfg.window ? "source-over" : "lighter";
       const halo = ctx.createRadialGradient(cx, cy, R * .7, cx, cy, R * 2.6);
       halo.addColorStop(0, rgba(glow, .34 * k));
       halo.addColorStop(.45, rgba(glow2, .1 * k));
@@ -82,7 +93,7 @@
         const x0 = cx + dx * edge, y0 = cy + dy * edge, x1 = cx + dx * (edge + len), y1 = cy + dy * (edge + len);
         const core = Math.max(1.4, R * .028);
         ctx.lineWidth = core * 2.6;
-        ctx.strokeStyle = rgba(glow, .1 + level * .2);
+        ctx.strokeStyle = rgba(glow, cfg.window ? .62 + level * .38 : .1 + level * .2);
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
         ctx.lineWidth = core;
         ctx.strokeStyle = rgba([255, 255, 255], (.34 + level * .6) * Math.min(1, .35 + k));
