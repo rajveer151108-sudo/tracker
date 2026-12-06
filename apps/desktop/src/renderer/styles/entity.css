@@ -41,7 +41,10 @@
 /* In-app entities */
 #haloLayer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; display: none; z-index: 0; }
 body[data-view="lyrics"].halo-on #haloLayer { display: block; }
-#miniQueue { position: absolute; z-index: 40; display: none; }
+/* The queue's box is wider than what is drawn in it, so only the disc and songs take clicks, and it sits below the
+   window buttons: it must never cover the close button. */
+#miniQueue { position: absolute; z-index: 4; display: none; pointer-events: none; }
+#miniQueue .mq-cd, #miniQueue .mq-row { pointer-events: auto; }
 body[data-queue-corner="top-left"] #miniQueue { top: 112px; left: 26px; }
 body[data-queue-corner="top-right"] #miniQueue { top: 112px; right: 26px; }
 body[data-queue-corner="bottom-left"] #miniQueue { bottom: 26px; left: 26px; }
