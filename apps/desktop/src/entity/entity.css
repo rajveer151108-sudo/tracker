@@ -29,13 +29,18 @@ body:hover #grip { opacity: .75; }
 
 .ly-text { position: absolute; inset: 0; box-sizing: border-box; padding: 14px 28px; display: flex; flex-direction: column; justify-content: center; gap: .32em; text-align: var(--ly-align, center);
   color: var(--ly-text); font-size: var(--ly-font); font-weight: 800; line-height: 1.14; text-wrap: balance; text-shadow: 0 2px 16px rgba(0,0,0,.45), 0 0 3px rgba(0,0,0,.35); overflow: hidden; }
-.ly-prev, .ly-next { font-size: .55em; font-weight: inherit; opacity: .42; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
-.ly-cur { animation: lyIn .38s cubic-bezier(.2,.8,.2,1) both; }
+.ly-prev, .ly-next { animation: lyFade .6s cubic-bezier(.22,.9,.24,1) both; font-size: .55em; font-weight: inherit; opacity: .42; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+.ly-cur { animation: lyIn .6s cubic-bezier(.22,.9,.24,1) .16s both; }
+.ly-prev { animation-delay: .1s; }
+.ly-next { animation-delay: .22s; }
+.ly-ghost { pointer-events: none; z-index: 1; animation: lyOut .4s cubic-bezier(.4,0,.6,1) both; }
 .ly-cur .w { display: inline-block; white-space: pre; --p: 0; color: transparent; -webkit-text-fill-color: transparent;
   background-image: linear-gradient(90deg, var(--ly-accent) calc(var(--p) * 100% - 4%), var(--ly-text) calc(var(--p) * 100% + 4%));
   -webkit-background-clip: text; background-clip: text; text-shadow: none; filter: drop-shadow(0 2px 6px rgba(0,0,0,.45)); }
 .ly-cur .w.sung { -webkit-text-fill-color: transparent; background-image: linear-gradient(90deg, var(--ly-accent), var(--ly-accent)); }
 .ly-cur .w.pending { background-image: linear-gradient(90deg, var(--ly-text), var(--ly-text)); }
 .ly-idle { opacity: .5; font-size: .6em; font-weight: inherit; }
-@keyframes lyIn { from { opacity: 0; transform: translateY(.25em) scale(.98); } }
-@media (prefers-reduced-motion: reduce) { .ly-cur { animation: none; } #entityLyrics[data-bg="aurora"] .ly-bg::before, #entityLyrics[data-bg="aurora"] .ly-bg::after { animation: none; } }
+@keyframes lyIn { from { opacity: 0; transform: translateY(.7em) scale(.985); filter: blur(3px); } }
+@keyframes lyFade { from { opacity: 0; transform: translateY(.5em); } }
+@keyframes lyOut { 65% { opacity: 0; } to { opacity: 0; transform: translateY(-.7em); filter: blur(3px); } }
+@media (prefers-reduced-motion: reduce) { .ly-cur, .ly-prev, .ly-next { animation: none; } .ly-ghost { display: none; } #entityLyrics[data-bg="aurora"] .ly-bg::before, #entityLyrics[data-bg="aurora"] .ly-bg::after { animation: none; } }

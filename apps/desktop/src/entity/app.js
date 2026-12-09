@@ -101,8 +101,24 @@
       }
     }
 
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let built = false;
+    // The old lines glide up and fade out on a copy while the new ones rise in underneath, so a change is a smooth
+    // hand-over instead of the text popping to something else.
+    function handOver() {
+      if (!built || reducedMotion || !textBox.firstElementChild) { built = true; return; }
+      root.querySelectorAll(".ly-ghost").forEach((old) => old.remove());
+      const ghost = textBox.cloneNode(true);
+      ghost.classList.add("ly-ghost");
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.querySelectorAll("*").forEach((node) => { node.style.animation = "none"; });
+      ghost.addEventListener("animationend", () => ghost.remove(), { once: true });
+      textBox.after(ghost);
+    }
+
     function build() {
       const cur = state?.cur;
+      handOver();
       prevEl.textContent = state?.prev || "";
       nextEl.textContent = state?.next || "";
       curEl.replaceChildren();
