@@ -150,25 +150,47 @@
       return { layer, items };
     }
 
+    // Width of the text itself (the widest line), not of the element that holds it.
+    const textWidth = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width || 1; };
+
+    // The lines that stay do not just scale: a two-line current line is only one (clamped) line once it is "previous", and a
+    // one-line "next" can be two lines once it is current. So the old copy slides and fades out on its own while the real
+    // line, already in its final shape, slides in from where that copy was and fades in, and the two cross over.
     function runForward(ghost) {
       const left = config.align === "left";
-      const place = (item, target) => {
-        const to = target.getBoundingClientRect();
-        const dx = left ? to.left - item.rect.left : (to.left + to.width / 2) - (item.rect.left + item.rect.width / 2);
-        const dy = (to.top + to.height / 2) - (item.rect.top + item.rect.height / 2);
-        const scale = parseFloat(getComputedStyle(target).fontSize) / (item.size || 1);
-        item.el.style.transformOrigin = left ? "0 50%" : "50% 50%";
-        return `translate(${dx}px, ${dy}px) scale(${scale})`;
+      const centre = (r) => ({ x: left ? r.left : r.left + r.width / 2, y: r.top + r.height / 2 });
+      const fontOf = (el) => parseFloat(getComputedStyle(el).fontSize);
+      const move = (item, target) => {
+        const from = centre(item.rect), to = centre(target.getBoundingClientRect());
+        const fit = Math.max(.3, (target.getBoundingClientRect().width / textWidth(item.el)) * .98);
+        return { dx: to.x - from.x, dy: to.y - from.y, scale: Math.min(fontOf(target) / (item.size || 1), fit) };
       };
       const options = { duration: SCROLL_MS, easing: EASE, fill: "forwards" };
+      const origin = left ? "0 50%" : "50% 50%";
       const { prev, cur, next } = ghost.items;
       if (prev) {
         const step = cur ? cur.rect.top - prev.rect.top : prev.rect.height * 1.6;
         prev.el.animate([{ transform: "translate(0,0)", opacity: .42 }, { transform: `translate(0, ${-step}px)`, opacity: 0 }], options);
       }
-      // the lines that stay change size on the way, then hand over to the real lines underneath at the end
-      if (cur) cur.el.animate([{ transform: "none", opacity: 1, offset: 0 }, { opacity: .42, offset: .6 }, { transform: place(cur, prevEl), opacity: 0, offset: 1 }], options);
-      if (next) next.el.animate([{ transform: "none", opacity: .42, offset: 0 }, { opacity: 1, offset: .6 }, { transform: place(next, curEl), opacity: 0, offset: 1 }], options);
+      const hand = (item, target, targetOpacity) => {
+        if (!item) return;
+        const m = move(item, target);
+        item.el.style.transformOrigin = origin;
+        item.el.animate([
+          { transform: "none", opacity: item.from, offset: 0 },
+          { opacity: 0, offset: .42 },
+          { transform: `translate(${m.dx}px, ${m.dy}px) scale(${m.scale})`, opacity: 0, offset: 1 }], options);
+        // the real line starts at the old copy's place and size (limited so it never swells past the window)
+        const start = { transform: `translate(${-m.dx}px, ${-m.dy}px) scale(${Math.min(1.2, Math.max(.4, 1 / (m.scale || 1)))})`, opacity: 0 };
+        target.style.transformOrigin = origin;
+        const anim = target.animate([start, { ...start, offset: .12 }, { transform: "none", opacity: targetOpacity, offset: .75 }, { transform: "none", opacity: targetOpacity }], { duration: SCROLL_MS, easing: EASE, fill: "both" });
+        const done = () => { try { anim.cancel(); } catch (e) {} };
+        anim.onfinish = done;
+      };
+      if (cur) cur.from = 1;
+      if (next) next.from = .42;
+      hand(cur, prevEl, .42);
+      hand(next, curEl, 1);
       forwardTimer = setTimeout(() => ghost.layer.remove(), SCROLL_MS + 80);
     }
 

@@ -34,7 +34,7 @@ body:hover #grip { opacity: .75; }
 .ly-prev { animation-delay: .1s; }
 .ly-next { animation-delay: .22s; }
 .ly-ghost.ly-fwd { animation: none; }
-.ly-text.fwd .ly-prev, .ly-text.fwd .ly-cur { animation: lyAppear .22s ease .34s both; }
+.ly-text.fwd .ly-prev, .ly-text.fwd .ly-cur { animation: none; }
 .ly-text.fwd .ly-next { animation: lyFade .5s cubic-bezier(.22,.9,.24,1) .1s both; }
 .ly-ghost { pointer-events: none; z-index: 1; animation: lyOut .4s cubic-bezier(.4,0,.6,1) both; }
 .ly-cur .w { display: inline-block; white-space: pre; --p: 0; color: transparent; -webkit-text-fill-color: transparent;
