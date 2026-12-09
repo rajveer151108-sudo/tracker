@@ -48,6 +48,7 @@
     const corner = settings.queueCorner || "bottom-right";
     body.dataset.queueCorner = corner;
     mq.setSide(corner.endsWith("right") ? "right" : "left");
+    mq.setStyle(settings.queueStyle || "rays");
     mqBox.style.setProperty("--mq-size", Math.round(340 * (settings.queueSize || 100) / 100) + "px");
     if (settings.queueEnabled || settings.queueOutside) ensureQueue();
   }
@@ -156,6 +157,26 @@
       if (built) snapshot = built;
     } finally { building = false; renderQueue(); }
   }
+  // Keep a full set of songs ahead of the playing one: when the list starts to run short, add what Spotify now has queued.
+  let topUpAt = 0;
+  async function topUp() {
+    if (building || !snapshot || Date.now() - topUpAt < 8000) return;
+    topUpAt = Date.now();
+    building = true;
+    try {
+      const response = await window.tracker.spApi("/me/player/queue").catch(() => null);
+      if (!response?.ok) return;
+      const upcoming = (response.data?.queue || []).map(queueTrackFrom).filter(Boolean);
+      const current = queueTrackFrom(response.data?.currently_playing);
+      if (current && snapshot.items[snapshot.index]?.uri !== current.uri) {
+        // Spotify has moved on to something we do not know: start the list again from where it really is.
+        const built = State.buildSnapshot(played, current, upcoming);
+        if (built) snapshot = built;
+      } else {
+        snapshot = State.extend(snapshot, upcoming);
+      }
+    } finally { building = false; renderQueue(); }
+  }
   function ensureQueue() {
     if (!queueStarted) { queueStarted = true; rebuild(); }
   }
@@ -174,6 +195,7 @@
     } else if (queueState().playing !== (mqBox.classList.contains("is-playing"))) {
       renderQueue();
     }
+    if (snapshot && State.needsTopUp(snapshot)) topUp();
     lastTrack = np;
   }, 800);
 

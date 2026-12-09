@@ -261,6 +261,7 @@
     queueEl.style.left = qb.left + "px"; queueEl.style.top = qb.top + "px";
     queueEl.style.setProperty("--mq-size", Math.round(qb.h) + "px");
     queueView.setSide(qb.corner.endsWith("right") ? "right" : "left");
+    queueView.setStyle(live("queueStyle") || "rays");
     queueEl.style.opacity = live("queueEnabled") ? "1" : ".3";
     queueView.update({ items, index: live_q?.items?.length ? live_q.index : 1, playing: true, glow });
 

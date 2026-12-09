@@ -32,3 +32,14 @@ test("back and next stop at the ends of the list", () => {
   assert.equal(Q.target(s, 1).track.title, "T2");
   assert.equal(Q.target(Q.select(s, 1), 1), null);
 });
+
+test("the list is topped up with new songs without moving the ones already shown", () => {
+  const snap = { items: [t(1), t(2), t(3), t(4), t(5)], index: 3 };
+  assert.equal(Q.remaining(snap), 1);
+  assert.equal(Q.needsTopUp(snap), true);
+  const next = Q.extend(snap, [t(5), t(6), t(7), t(3), t(8)]);
+  assert.deepEqual(next.items.map((x) => x.title), ["T2", "T3", "T4", "T5", "T6", "T7", "T8"]);
+  assert.equal(next.items[next.index].title, "T4");
+  assert.equal(Q.needsTopUp({ items: Array.from({ length: 10 }, (_, i) => t(i)), index: 2 }), false);
+  assert.equal(Q.extend(null, [t(1)]), null);
+});

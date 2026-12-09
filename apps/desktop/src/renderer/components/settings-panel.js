@@ -135,7 +135,9 @@
 
     { type: "heading", label: "Mini queue" },
     { key: "queueEnabled", label: "Show mini queue in Afterglow", type: "toggle",
-      hint: "A spinning disc with your next songs set out around it as cover circles. Press a song to play it. The queue stays exactly as it is; only the marker moves." },
+      hint: "A spinning disc with your next songs around it. Press a song to play it. The queue stays exactly as it is; only the marker moves." },
+    { key: "queueStyle", label: "Style", type: "choice", options: [["rays", "Rays"], ["circles", "Cover circles"]],
+      hint: "Rays writes each song name along a line fanning out from the disc. Cover circles sets each song as a round cover with its name beside it." },
     { key: "queueSize", label: "Size", type: "range", min: 60, max: 160, step: 5, unit: "%" },
     { key: "queueCorner", label: "Corner", type: "choice", options: [["top-left", "Top left"], ["top-right", "Top right"], ["bottom-left", "Bottom left"], ["bottom-right", "Bottom right"]],
       hint: "Which corner of Afterglow the queue sits in. The floating queue uses the same side." },

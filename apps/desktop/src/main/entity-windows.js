@@ -75,7 +75,7 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
         fontFamily: s.lyricsFont,
       };
     }
-    if (kind === "queue") return { side: String(s.queueCorner || "bottom-right").endsWith("right") ? "right" : "left" };
+    if (kind === "queue") return { side: String(s.queueCorner || "bottom-right").endsWith("right") ? "right" : "left", style: s.queueStyle || "rays" };
     return {};
   }
 
@@ -236,6 +236,12 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
       { label: "Size", submenu: presets.map(([label, value]) => ({ label, click: () => setPreset(value) })) },
     ];
     if (kind === "queue") {
+      template.push({
+        label: "Style",
+        submenu: [["rays", "Rays"], ["circles", "Cover circles"]].map(([value, label]) => ({
+          label, type: "radio", checked: (settings.queueStyle || "rays") === value, click: () => updateSettings({ queueStyle: value }),
+        })),
+      });
       template.push({
         label: "Side",
         submenu: [["left", "Disc on the left"], ["right", "Disc on the right"]].map(([value, label]) => ({

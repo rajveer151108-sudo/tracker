@@ -29,6 +29,18 @@
     return { x: +(Math.cos(angle) * RADIUS).toFixed(4), y: +(Math.sin(angle) * RADIUS).toFixed(4) };
   }
 
+  // "Rays" style: the disc stays and every song name is written along a line fanning out from it, like sun rays.
+  const RAY_SWEEP = 42;   // the rays fan from -RAY_SWEEP to +RAY_SWEEP degrees
+  const RAY_START = .275; // where a ray starts, from the disc centre, as a fraction of the queue height
+  // Angle (degrees, clockwise) and length (fraction of the queue height) of the ray for the song `offset` places on.
+  // Steep rays have less room above or below, so they are shorter and the flat ones can run long.
+  function rayPos(offset) {
+    const deg = -RAY_SWEEP + Math.max(0, Math.min(COUNT - 1, offset)) * (2 * RAY_SWEEP / (COUNT - 1));
+    const sin = Math.abs(Math.sin(deg * Math.PI / 180));
+    const room = sin < .05 ? 1 : (.455 - RAY_START * sin) / sin;
+    return { deg: +deg.toFixed(2), len: +Math.max(.22, Math.min(1, room)).toFixed(3) };
+  }
+
   function create(container, onAction) {
     container.classList.add("mq");
     container.replaceChildren();
@@ -40,6 +52,8 @@
     const list = el("div", "mq-list");
     container.append(cd, list);
     const setSide = (side) => container.classList.toggle("mq-flip", side === "right");
+    const setStyle = (style) => container.classList.toggle("mq-rays", style !== "circles");
+    setStyle("rays");
     cd.addEventListener("click", () => onAction("toggle"));
     cd.addEventListener("dblclick", () => onAction("refresh"));
 
@@ -82,6 +96,9 @@
         row.style.setProperty("--x", String(pos.x));
         row.style.setProperty("--y", String(pos.y));
         row.style.setProperty("--d", String(Math.min(6, Math.abs(offset))));
+        const ray = rayPos(offset);
+        row.style.setProperty("--a", String(ray.deg));
+        row.style.setProperty("--len", String(ray.len));
         row.classList.toggle("is-current", offset === 0);
         row.style.zIndex = String(10 - Math.min(9, Math.abs(offset)));
       });
@@ -89,8 +106,8 @@
         if (!keep.has(key)) { row.remove(); rows.delete(key); }
       }
     }
-    return { update, setSide };
+    return { update, setSide, setStyle };
   }
 
-  return { slotPos, create, COUNT, WIDTH, DISC_X };
+  return { slotPos, rayPos, create, COUNT, WIDTH, DISC_X };
 });

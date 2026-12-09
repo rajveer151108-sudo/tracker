@@ -23,6 +23,31 @@
     return { snapshot: { ...snapshot, index: found }, rebuild: false };
   }
 
+  // How many songs are still ahead of the marker in the retained list.
+  function remaining(snapshot) {
+    return snapshot ? Math.max(0, snapshot.items.length - 1 - snapshot.index) : 0;
+  }
+
+  // The list should always have a full set of songs to show ahead of the playing one.
+  function needsTopUp(snapshot, want = UPCOMING) {
+    return !snapshot || remaining(snapshot) < want;
+  }
+
+  // Add the songs Spotify now says are coming up to the end of the retained list. Songs already in the list keep their
+  // place, only the ones we do not have yet are added, and old history is trimmed so the list does not grow for ever.
+  function extend(snapshot, upcoming) {
+    if (!snapshot) return snapshot;
+    const known = new Set(snapshot.items.map((t) => t.uri));
+    const fresh = [];
+    for (const track of upcoming || []) {
+      if (!track?.uri || known.has(track.uri)) continue;
+      known.add(track.uri); fresh.push(track);
+    }
+    const start = Math.max(0, snapshot.index - HISTORY);
+    const items = [...snapshot.items.slice(start), ...fresh];
+    return { items, index: snapshot.index - start };
+  }
+
   function target(snapshot, direction) {
     if (!snapshot) return null;
     const index = snapshot.index + direction;
@@ -35,5 +60,5 @@
     return { ...snapshot, index };
   }
 
-  return { HISTORY, UPCOMING, buildSnapshot, follow, target, select };
+  return { HISTORY, UPCOMING, buildSnapshot, follow, remaining, needsTopUp, extend, target, select };
 });
