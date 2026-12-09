@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const LyricFonts = require("../shared/lyric-fonts");
 
 const LYRIC_LAYOUTS = Object.freeze([
   "scroll", "stack", "wordstack", "flash", "wordstream", "kinetic", "morphstack",
@@ -68,6 +69,7 @@ const DEFAULTS = {
   lyricsOutsideFont: 38,
   lyricsOutsideAlign: "center",
   lyricsOutsideBg: "transparent",
+  lyricsOutsideFamily: "follow",
   lyricsOutsideBgOpacity: 60,
   lyricsOutsideTextColor: "#ffffff",
   lyricsOutsideAccentColor: "#ff7a90",
@@ -139,6 +141,7 @@ const ENUMS = {
   lyricsMotion: ["punch", "slide", "glide", "cube"],
   lyricsAlign: ["center", "left"],
   lyricsFont: ["sans", "serif", "round"],
+  lyricsOutsideFamily: ["follow", ...LyricFonts.keys()],
   lyricsScrim: ["off", "soft", "strong"],
   trackTransitionStyle: ["bloom", "card"],
   backdropStyle: ["blur", "album", "canvas", "liquid", "pearl", "warp", "custom", "black"],

@@ -152,6 +152,8 @@
       hint: "A lyrics box in its own window above your other apps. Drag it anywhere, right-click it for settings or to close it, and drag its bottom-right corner to resize." },
     { key: "lyricsOutsideBg", label: "Background", type: "choice", options: [["transparent", "Transparent (just lyrics)"], ["solid", "Solid colour"], ["frosted", "Frosted glass"], ["album", "Album art"], ["aurora", "Aurora glow"]] },
     { key: "lyricsOutsideBgOpacity", label: "Background strength", type: "range", min: 0, max: 100, step: 5, unit: "%" },
+    { key: "lyricsOutsideFamily", label: "Font", type: "choice", fontPreview: true, options: window.LyricFonts ? window.LyricFonts.options() : [["follow", "Same as Afterglow"]],
+      hint: "Fonts that come with your Mac. Same as Afterglow uses the font chosen under Lyrics." },
     { key: "lyricsOutsideFont", label: "Text size", type: "range", min: 16, max: 110, step: 2, unit: "px" },
     { key: "lyricsOutsideWidth", label: "Window width", type: "range", min: 320, max: 1600, step: 20, unit: "px" },
     { key: "lyricsOutsideHeight", label: "Window height", type: "range", min: 100, max: 700, step: 10, unit: "px" },
@@ -305,6 +307,10 @@
         const seg = document.createElement("div"); seg.className = "seg";
         const btns = def.options.map(([val, text]) => {
           const b = document.createElement("button"); b.textContent = text;
+          if (def.fontPreview && val !== "follow" && window.LyricFonts) {
+            const f = window.LyricFonts.byKey(val);
+            if (f) { b.style.fontFamily = f.css; b.style.fontWeight = String(f.weight === 400 ? 400 : 600); b.style.fontStyle = f.style || "normal"; b.style.fontSize = "13px"; }
+          }
           b.addEventListener("click", () => {
             if (typeof markVisualControlManual === "function") markVisualControlManual(def.key);
             window.tracker.setSettings({ [def.key]: val });

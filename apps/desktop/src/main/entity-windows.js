@@ -1,4 +1,5 @@
 const path = require("path");
+const LyricFonts = require("../shared/lyric-fonts");
 
 // Floating windows that live outside Afterglow: the Halo ring, the mini queue and the lyrics box.
 // They are dragged, resized and right-clicked through messages from the window itself (a native drag
@@ -98,7 +99,7 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
       return {
         bg: s.lyricsOutsideBg, bgOpacity: s.lyricsOutsideBgOpacity, font: s.lyricsOutsideFont, align: s.lyricsOutsideAlign,
         textColor: s.lyricsOutsideTextColor, accentColor: s.lyricsOutsideAccentColor, bgColor: s.lyricsOutsideBgColor,
-        fontFamily: s.lyricsFont,
+        fontFamily: s.lyricsFont, fontChoice: s.lyricsOutsideFamily || "follow",
       };
     }
     if (kind === "queue") {
@@ -302,6 +303,12 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
           label: "Background",
           submenu: [["transparent", "Transparent (just lyrics)"], ["solid", "Solid colour"], ["frosted", "Frosted glass"], ["album", "Album art"], ["aurora", "Aurora glow"]]
             .map(([value, label]) => ({ label, type: "radio", checked: settings.lyricsOutsideBg === value, click: () => updateSettings({ lyricsOutsideBg: value }) })),
+        },
+        {
+          label: "Font",
+          submenu: [["follow", "Same as Afterglow"], ...LyricFonts.FONTS.map((f) => [f.key, f.label])].map(([value, label]) => ({
+            label, type: "radio", checked: (settings.lyricsOutsideFamily || "follow") === value, click: () => updateSettings({ lyricsOutsideFamily: value }),
+          })),
         },
         { label: "Larger text", click: () => updateSettings({ lyricsOutsideFont: Math.min(110, settings.lyricsOutsideFont + 4) }) },
         { label: "Smaller text", click: () => updateSettings({ lyricsOutsideFont: Math.max(16, settings.lyricsOutsideFont - 4) }) },

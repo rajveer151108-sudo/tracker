@@ -84,7 +84,10 @@
       root.style.setProperty("--ly-bg", config.bgColor || "#0b0b12");
       root.style.setProperty("--ly-op", String(num(config.bgOpacity, 60) / 100));
       root.style.setProperty("--ly-align", config.align === "left" ? "left" : "center");
-      textBox.style.fontFamily = FAMILY[config.fontFamily] || FAMILY.sans;
+      const font = window.LyricFonts ? window.LyricFonts.resolve(config.fontChoice, config.fontFamily) : { family: FAMILY[config.fontFamily] || FAMILY.sans, weight: 800, style: "normal" };
+      textBox.style.fontFamily = font.family;
+      textBox.style.fontWeight = String(font.weight);
+      textBox.style.fontStyle = font.style;
       root.style.setProperty("--ly-font", num(config.font, 38) * fitScale + "px");
     }
 
