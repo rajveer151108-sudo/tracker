@@ -57,12 +57,14 @@
       // Floating windows sit on any desktop, so they use normal blending (additive light vanishes on a
       // bright wallpaper). No dark backing: the ring should float with no shadow or outline around it.
       ctx.globalCompositeOperation = cfg.window ? "source-over" : "lighter";
-      const halo = ctx.createRadialGradient(cx, cy, R * .7, cx, cy, R * 2.6);
-      halo.addColorStop(0, rgba(glow, .34 * k));
-      halo.addColorStop(.45, rgba(glow2, .1 * k));
-      halo.addColorStop(1, rgba(glow2, 0));
-      ctx.fillStyle = halo;
-      ctx.fillRect(cx - R * 2.7, cy - R * 2.7, R * 5.4, R * 5.4);
+      if (!cfg.window) {
+        const halo = ctx.createRadialGradient(cx, cy, R * .7, cx, cy, R * 2.6);
+        halo.addColorStop(0, rgba(glow, .34 * k));
+        halo.addColorStop(.45, rgba(glow2, .1 * k));
+        halo.addColorStop(1, rgba(glow2, 0));
+        ctx.fillStyle = halo;
+        ctx.fillRect(cx - R * 2.7, cy - R * 2.7, R * 5.4, R * 5.4);
+      }
 
       ripples.forEach((r) => {
         const p = r.age / 1.5;
@@ -86,10 +88,13 @@
         ctx.lineWidth = core * 2.6;
         // the ring uses both album colours, a few lines in one and then a few in the other (no blending)
         const barColour = Math.floor(m / 2) % 2 === 0 ? glow : glow2;
-        ctx.strokeStyle = rgba(barColour, cfg.window ? .62 + level * .38 : .1 + level * .2);
+        // floating lines use deeper shades of the colours; the white core becomes a lighter tint of the same colour
+        const edge2 = cfg.window ? barColour.map((v) => v * .72) : barColour;
+        ctx.strokeStyle = rgba(edge2, cfg.window ? .85 + level * .15 : .1 + level * .2);
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
         ctx.lineWidth = core;
-        ctx.strokeStyle = rgba([255, 255, 255], (.34 + level * .6) * Math.min(1, .35 + k));
+        const coreColour = cfg.window ? barColour.map((v) => v * .75 + 255 * .25) : [255, 255, 255];
+        ctx.strokeStyle = rgba(coreColour, (cfg.window ? .7 + level * .25 : .34 + level * .6) * Math.min(1, .35 + k));
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
       }
 
@@ -108,7 +113,7 @@
         const shade = ctx.createRadialGradient(cx - R * .35, cy - R * .4, R * .1, cx, cy, R * 1.1);
         shade.addColorStop(0, "rgba(255,255,255,.14)");
         shade.addColorStop(.55, "rgba(0,0,0,0)");
-        shade.addColorStop(1, cfg.window ? "rgba(0,0,0,.18)" : "rgba(0,0,0,.55)");
+        shade.addColorStop(1, cfg.window ? "rgba(0,0,0,0)" : "rgba(0,0,0,.55)");
         ctx.fillStyle = shade; outlinePath(ctx, shape, cx, cy, R); ctx.fill();
       }
       if (!cfg.window) {
