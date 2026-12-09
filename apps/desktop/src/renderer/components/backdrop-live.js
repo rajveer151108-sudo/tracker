@@ -158,7 +158,9 @@ void main(){
   // through as a milky tint, and mostly white light running along the curves (only a trace of pastel colour).
   const FRAG_PEARL = FRAG_HEAD + `
 float gel(vec2 p){
-  float t = uTime;
+  // the gel is slow and heavy, but it should visibly roll and drift: time runs faster here than in the oil
+  float t = uTime * 8.;
+  p += vec2(sin(t * .06), cos(t * .05)) * .35;
   vec2 q = vec2(fbm3(p * .55 + vec2(0., t * .03)), fbm3(p * .55 + vec2(4.1, 2.3) - vec2(t * .025, 0.)));
   return fbm3(p * .6 + 1.7 * q + vec2(t * .02, -t * .015));
 }
@@ -180,7 +182,7 @@ void main(){
   col = mix(col, col * (.8 + .5 * rainbow(h * 1.3 + n.x * .6)), .14 * uK);
   col += (uGlow * .12 + uGlow2 * .08) * (1. - depth) * uK;
   // light along the curves: a wide creamy glow, a tight bright line and a bright rim where the gel turns away
-  vec3 L = normalize(vec3(-.4 + .15 * sin(uTime * .12), .6, .75));
+  vec3 L = normalize(vec3(-.4 + .3 * sin(uTime * .9), .6 + .15 * cos(uTime * .7), .75));
   vec3 V = vec3(0., 0., 1.);
   float wide = pow(max(dot(n, L), 0.), 7.);
   float tight = pow(max(dot(n, normalize(L + V)), 0.), 120.);
