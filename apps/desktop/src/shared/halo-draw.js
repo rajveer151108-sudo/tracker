@@ -54,17 +54,8 @@
       wasHit = hit;
       for (let i = ripples.length - 1; i >= 0; i--) { ripples[i].age += dt; if (ripples[i].age > 1.5) ripples.splice(i, 1); }
 
-      // Floating windows sit on any desktop, so they get a soft dark backing and normal blending
-      // (additive light vanishes on a bright wallpaper).
-      if (cfg.window) {
-        ctx.globalCompositeOperation = "source-over";
-        const back = ctx.createRadialGradient(cx, cy, R * .8, cx, cy, R * 2.35);
-        back.addColorStop(0, "rgba(6,6,12,.62)");
-        back.addColorStop(.6, "rgba(6,6,12,.3)");
-        back.addColorStop(1, "rgba(6,6,12,0)");
-        ctx.fillStyle = back;
-        ctx.fillRect(cx - R * 2.4, cy - R * 2.4, R * 4.8, R * 4.8);
-      }
+      // Floating windows sit on any desktop, so they use normal blending (additive light vanishes on a
+      // bright wallpaper). No dark backing: the ring should float with no shadow or outline around it.
       ctx.globalCompositeOperation = cfg.window ? "source-over" : "lighter";
       const halo = ctx.createRadialGradient(cx, cy, R * .7, cx, cy, R * 2.6);
       halo.addColorStop(0, rgba(glow, .34 * k));
@@ -115,13 +106,15 @@
         const shade = ctx.createRadialGradient(cx - R * .35, cy - R * .4, R * .1, cx, cy, R * 1.1);
         shade.addColorStop(0, "rgba(255,255,255,.14)");
         shade.addColorStop(.55, "rgba(0,0,0,0)");
-        shade.addColorStop(1, "rgba(0,0,0,.55)");
+        shade.addColorStop(1, cfg.window ? "rgba(0,0,0,.18)" : "rgba(0,0,0,.55)");
         ctx.fillStyle = shade; outlinePath(ctx, shape, cx, cy, R); ctx.fill();
       }
-      ctx.strokeStyle = rgba([255, 255, 255], .26);
-      ctx.lineWidth = Math.max(1, dpr);
-      outlinePath(ctx, shape, cx, cy, R);
-      ctx.stroke();
+      if (!cfg.window) {
+        ctx.strokeStyle = rgba([255, 255, 255], .26);
+        ctx.lineWidth = Math.max(1, dpr);
+        outlinePath(ctx, shape, cx, cy, R);
+        ctx.stroke();
+      }
     }
     return { draw };
   }
