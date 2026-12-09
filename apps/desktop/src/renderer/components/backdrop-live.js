@@ -164,18 +164,25 @@ float gel(vec2 p){
   vec2 q = vec2(fbm3(p * .55 + vec2(0., t * .03)), fbm3(p * .55 + vec2(4.1, 2.3) - vec2(t * .025, 0.)));
   return fbm3(p * .6 + 1.7 * q + vec2(t * .02, -t * .015));
 }
+float fogAt(vec2 p){
+  // a second, slower field decides where the gel thins out to nearly clear and where it clouds over again
+  float t = uTime * 8.;
+  return fbm3(p * .85 + vec2(cos(t * .045), sin(t * .038)) * 1.7 + vec2(t * .018, -t * .012) + 9.3);
+}
 void main(){
   vec2 uv = vUv;
   vec2 p = (uv - .5) * vec2(uAspect, 1.) * .9;
   float e = .035;
   float h = gel(p);
+  float clear = smoothstep(.57, .69, fogAt(p));          // 1 where the gel has thinned out, 0 where it is thick fog
   vec2 g = vec2(gel(p + vec2(e, 0.)) - h, gel(p + vec2(0., e)) - h) / e;
   vec3 n = normalize(vec3(-g * (.9 + uEnergy * .25), 1.));
   // the cover seen through thick, cloudy gel: soft and shifted a little by the bulges
   vec2 cuv = coverUv(uv, .7) + g * .05;
-  vec3 art = uHas > .5 ? texture(uArt, clamp(cuv, .001, .999), 4.5).rgb : mix(uGlow, uGlow2, uv.y) * .6;
+  vec3 art = uHas > .5 ? texture(uArt, clamp(cuv, .001, .999), 4.5 - 3.1 * clear).rgb : mix(uGlow, uGlow2, uv.y) * .6;
   float depth = smoothstep(.32, .74, h);                 // thicker gel is milkier
-  vec3 tint = art * .62;
+  depth = depth * (1. - .9 * clear) + (1. - clear) * .14;
+  vec3 tint = art * (.62 + .38 * clear);
   vec3 col = mix(tint, mix(tint, vec3(.78, .8, .86), .55), depth);
   col *= .8 + .35 * h;
   // soft pearl colour, kept faint
@@ -187,7 +194,7 @@ void main(){
   float wide = pow(max(dot(n, L), 0.), 7.);
   float tight = pow(max(dot(n, normalize(L + V)), 0.), 120.);
   float rim = pow(1. - max(n.z, 0.), 2.4);
-  col += vec3(1., .99, .97) * (wide * .16 + tight * (.7 + uPulse * .4) + rim * .24) * (.4 + .7 * uK);
+  col += vec3(1., .99, .97) * (wide * .16 + tight * (.7 + uPulse * .4) + rim * .24) * (.4 + .7 * uK) * (1. - .45 * clear);
   col += vec3(.9, .95, 1.) * pow(max(dot(n, normalize(vec3(.55, -.35, .7))), 0.), 30.) * .12;
   col *= 1. - .3 * smoothstep(.45, 1.15, length(uv - .5) * 1.5);
   o = vec4(col, 1.);
