@@ -30,14 +30,16 @@
   }
 
   // "Rays" style: the disc stays and every song name is written along a line fanning out from it, like sun rays.
-  const RAY_SWEEP = 42;   // the rays fan from -RAY_SWEEP to +RAY_SWEEP degrees
-  const RAY_START = .275; // where a ray starts, from the disc centre, as a fraction of the queue height
+  const RAY_FROM = -40, RAY_TO = 50;   // the rays fan from RAY_FROM to RAY_TO degrees (the names sit above their lines, so the fan leans down a little)
+  const RAY_START = .29;  // where a ray starts, from the disc centre, as a fraction of the queue height
   // Angle (degrees, clockwise) and length (fraction of the queue height) of the ray for the song `offset` places on.
   // Steep rays have less room above or below, so they are shorter and the flat ones can run long.
   function rayPos(offset) {
-    const deg = -RAY_SWEEP + Math.max(0, Math.min(COUNT - 1, offset)) * (2 * RAY_SWEEP / (COUNT - 1));
-    const sin = Math.abs(Math.sin(deg * Math.PI / 180));
-    const room = sin < .05 ? 1 : (.455 - RAY_START * sin) / sin;
+    const deg = RAY_FROM + Math.max(0, Math.min(COUNT - 1, offset)) * ((RAY_TO - RAY_FROM) / (COUNT - 1));
+    const rad = deg * Math.PI / 180, sin = Math.abs(Math.sin(rad));
+    // an upward ray also needs room for the name written above it
+    const lift = deg < 0 ? .056 * Math.cos(rad) : 0;
+    const room = sin < .05 ? 1 : (.455 - lift - RAY_START * sin) / sin;
     return { deg: +deg.toFixed(2), len: +Math.max(.22, Math.min(1, room)).toFixed(3) };
   }
 

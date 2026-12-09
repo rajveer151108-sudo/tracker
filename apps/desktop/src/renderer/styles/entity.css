@@ -33,25 +33,29 @@
 .mq-row:hover .mq-dot { transform: scale(1.14); border-color: rgb(var(--mq-glow)); }
 .mq-row:hover { opacity: 1; }
 .mq.is-empty .mq-cd { opacity: .55; }
-/* Rays style: a smaller disc, and each song name written along a line that fans out from it. */
-.mq.mq-rays .mq-cd { width: calc(var(--mq-size) * .46); height: calc(var(--mq-size) * .46); margin: calc(var(--mq-size) * -.23) 0 0 calc(var(--mq-size) * -.23); }
-.mq.mq-rays.mq-flip .mq-cd { margin: calc(var(--mq-size) * -.23) calc(var(--mq-size) * -.23) 0 0; }
-.mq.mq-rays .mq-dot { display: none; }
-.mq.mq-rays .mq-row { --a: 0; --len: .8; display: block; left: 0; top: 0; width: calc(var(--mq-size) * var(--len)); padding: 0 0 calc(var(--mq-size) * .012);
+/* Rays style: a smaller disc, and each song written along a line that fans out from it: a small cover, then the name and
+   the artist. The artist is never the part that gets cut: the name shortens first. */
+.mq.mq-rays .mq-cd { width: calc(var(--mq-size) * .42); height: calc(var(--mq-size) * .42); margin: calc(var(--mq-size) * -.21) 0 0 calc(var(--mq-size) * -.21); }
+.mq.mq-rays.mq-flip .mq-cd { margin: calc(var(--mq-size) * -.21) calc(var(--mq-size) * -.21) 0 0; }
+.mq.mq-rays .mq-row { --a: 0; --len: .8; display: flex; align-items: center; gap: calc(var(--mq-size) * .018); left: 0; top: auto; bottom: 0; width: calc(var(--mq-size) * var(--len)); padding: 0 0 calc(var(--mq-size) * .014);
           transform-origin: 0 100%; text-align: left;
           background: linear-gradient(90deg, rgba(var(--mq-glow), .95), rgba(var(--mq-glow), .12)) left bottom / 100% 2px no-repeat;
-          transform: rotate(calc(var(--a) * 1deg)) translateX(calc(var(--mq-size) * .275));
+          transform: rotate(calc(var(--a) * 1deg)) translateX(calc(var(--mq-size) * .29));
           transition: transform .6s cubic-bezier(.2,.8,.2,1), opacity .4s ease, width .6s ease; }
-.mq.mq-rays.mq-flip .mq-row { left: auto; right: 0; flex-direction: initial; text-align: right; transform-origin: 100% 100%;
+.mq.mq-rays.mq-flip .mq-row { left: auto; right: 0; top: auto; bottom: 0; flex-direction: row-reverse; text-align: right; transform-origin: 100% 100%;
           background: linear-gradient(270deg, rgba(var(--mq-glow), .95), rgba(var(--mq-glow), .12)) right bottom / 100% 2px no-repeat;
-          transform: rotate(calc(var(--a) * -1deg)) translateX(calc(var(--mq-size) * -.275)); }
-.mq.mq-rays .mq-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.mq.mq-rays .mq-text strong { display: inline; max-width: none; font-size: calc(var(--mq-size) * .046); }
-.mq.mq-rays .mq-text small { display: inline; max-width: none; margin-left: .55em; font-size: calc(var(--mq-size) * .034); }
+          transform: rotate(calc(var(--a) * -1deg)) translateX(calc(var(--mq-size) * -.29)); }
+.mq.mq-rays .mq-dot { width: calc(var(--mq-size) * .062); height: calc(var(--mq-size) * .062); border-width: 1px; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.mq.mq-rays .mq-text { display: flex; flex-direction: row; align-items: baseline; gap: .5em; flex: 1 1 auto; min-width: 0; }
+.mq.mq-rays.mq-flip .mq-text { justify-content: flex-end; }
+.mq.mq-rays .mq-text strong { flex: 0 1 auto; min-width: 3.4em; max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--mq-size) * .044); }
+.mq.mq-rays .mq-text small { flex: 0 0 auto; max-width: 52%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .85; font-size: calc(var(--mq-size) * .034); }
 .mq.mq-rays .mq-row.is-current .mq-text::before { content: none; }
 .mq.mq-rays .mq-row.is-current { background-size: 100% 3px; }
-.mq.mq-rays .mq-row.is-current .mq-text strong { font-size: calc(var(--mq-size) * .054); color: rgb(var(--mq-glow)); filter: brightness(1.35); }
+.mq.mq-rays .mq-row.is-current .mq-dot { width: calc(var(--mq-size) * .074); height: calc(var(--mq-size) * .074); }
+.mq.mq-rays .mq-row.is-current .mq-text strong { font-size: calc(var(--mq-size) * .05); color: rgb(var(--mq-glow)); filter: brightness(1.35); }
 .mq.mq-rays .mq-row:hover .mq-text strong { text-decoration: underline; text-underline-offset: 3px; }
+.mq.mq-rays .mq-row:hover .mq-dot { transform: scale(1.12); }
 @keyframes mqIn { from { opacity: 0; } }
 @keyframes mqSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .mq-cd { animation: none; } .mq-row { transition: none; animation: none; } }

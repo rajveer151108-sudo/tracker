@@ -65,6 +65,18 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
     return onScreen({ ...saved, ...size });
   }
 
+  // Which side the floating queue's disc is on. "auto" puts the disc on the side of the screen the window is nearer to,
+  // so the songs always fan out towards the middle of the screen and never run off the edge.
+  function queueSide(settings) {
+    const choice = settings.queueOutsideSide || "auto";
+    if (choice === "left" || choice === "right") return choice;
+    try {
+      const bounds = alive("queue") ? wins.queue.getBounds() : wantedBounds("queue");
+      const area = screen.getDisplayMatching(bounds).workArea;
+      return bounds.x + bounds.width / 2 > area.x + area.width / 2 ? "right" : "left";
+    } catch { return String(settings.queueCorner || "bottom-right").endsWith("right") ? "right" : "left"; }
+  }
+
   function config(kind) {
     const s = getSettings();
     if (kind === "halo") return { haloShape: s.haloShape, haloIntensity: s.haloIntensity, haloCover: s.haloCover };
@@ -75,7 +87,7 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
         fontFamily: s.lyricsFont,
       };
     }
-    if (kind === "queue") return { side: String(s.queueCorner || "bottom-right").endsWith("right") ? "right" : "left", style: s.queueStyle || "rays" };
+    if (kind === "queue") return { side: queueSide(s), style: s.queueStyle || "rays" };
     return {};
   }
 
@@ -120,8 +132,14 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
         if (settings[def.x] !== x || settings[def.y] !== y) updateSettings({ [def.x]: x, [def.y]: y });
       }, 250);
     };
-    win.on("moved", remember);
-    win.on("move", remember);
+    let shownSide = null;
+    const followSide = () => {
+      if (kind !== "queue" || !alive(kind)) return;
+      const side = queueSide(getSettings());
+      if (side !== shownSide) { shownSide = side; win.webContents.send("entity-config", config(kind)); }
+    };
+    win.on("moved", () => { remember(); followSide(); });
+    win.on("move", () => { remember(); followSide(); });
     win.on("closed", () => { wins[kind] = null; });
     wins[kind] = win;
   }
@@ -244,8 +262,8 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
       });
       template.push({
         label: "Side",
-        submenu: [["left", "Disc on the left"], ["right", "Disc on the right"]].map(([value, label]) => ({
-          label, type: "radio", checked: (settings.queueCorner || "bottom-right").endsWith(value), click: () => updateSettings({ queueCorner: ((settings.queueCorner || "bottom-right").startsWith("top") ? "top-" : "bottom-") + value }),
+        submenu: [["auto", "Automatic (towards the screen's middle)"], ["left", "Disc on the left"], ["right", "Disc on the right"]].map(([value, label]) => ({
+          label, type: "radio", checked: (settings.queueOutsideSide || "auto") === value, click: () => updateSettings({ queueOutsideSide: value }),
         })),
       });
     }

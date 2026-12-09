@@ -339,6 +339,10 @@ test("mini queue corner and the Pearl gel backdrop validate", () => {
     assert.equal(store.get().backdropStyle, "pearl");
     store.update({ queueStyle: "circles" });
     assert.equal(store.get().queueStyle, "circles");
+    store.update({ queueOutsideSide: "right" });
+    assert.equal(store.get().queueOutsideSide, "right");
+    store.update({ queueOutsideSide: "up" });
+    assert.equal(store.get().queueOutsideSide, "right");
     store.update({ queueStyle: "sparkles" });
     assert.equal(store.get().queueStyle, "circles");
     store.update({ queueCorner: "middle", backdropStyle: "nonsense" });

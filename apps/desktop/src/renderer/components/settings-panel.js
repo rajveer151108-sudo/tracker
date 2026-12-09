@@ -144,6 +144,8 @@
     { key: "queueOutside", label: "Also float outside Afterglow", type: "toggle",
       hint: "Shows the mini queue in its own window above your other apps. Drag it anywhere on screen." },
     { key: "queueOutsideSize", label: "Outside window size", type: "range", min: 200, max: 560, step: 10, unit: "px" },
+    { key: "queueOutsideSide", label: "Outside window side", type: "choice", options: [["auto", "Automatic"], ["left", "Disc on left"], ["right", "Disc on right"]],
+      hint: "Automatic keeps the disc on the side of the screen the window is nearer to, so the songs always fan out towards the middle." },
 
     { type: "heading", label: "Floating lyrics" },
     { key: "lyricsOutside", label: "Show lyrics outside Afterglow", type: "toggle",
