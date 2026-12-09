@@ -48,10 +48,21 @@
     const box = document.getElementById("entityQueue");
     box.hidden = false;
     const view = window.MiniQueueView.create(box, (action, index) => window.entity.action(action, index));
-    const fit = () => box.style.setProperty("--mq-size", Math.min(window.innerHeight, window.innerWidth / 1.75) + "px");
+    let style = "rays";
+    // Rays: a square window with the disc in the middle and the songs fanning out at any angle. Circles: the wide box.
+    const fit = () => {
+      const w = window.innerWidth, h = window.innerHeight;
+      box.style.setProperty("--mq-size", (style === "circles" ? Math.min(h, w / 1.75) : Math.min(h, w) / 1.75) + "px");
+    };
     fit(); window.addEventListener("resize", fit);
     window.entity.onQueue((state) => view.update(state));
-    window.entity.onConfig((cfg) => { view.setSide(cfg.side); view.setStyle(cfg.style); });
+    window.entity.onConfig((cfg) => {
+      style = cfg.style === "circles" ? "circles" : "rays";
+      view.setStyle(style);
+      if (style === "circles") view.setSide(cfg.side);
+      else view.setFan({ angle: Number.isFinite(cfg.angle) ? cfg.angle : 0, cx: .875, cy: .875, w: 1.75, h: 1.75 });
+      fit();
+    });
     return;
   }
 

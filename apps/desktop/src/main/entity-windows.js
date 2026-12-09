@@ -16,14 +16,22 @@ const clamp = (v, [lo, hi]) => Math.max(lo, Math.min(hi, Math.round(v)));
 // Window size from the saved settings.
 function sizeOf(kind, settings) {
   if (kind === "halo") { const s = clamp(settings.haloOutsideSize, SIZE_LIMITS.halo); return { width: s, height: s }; }
-  if (kind === "queue") { const h = clamp(settings.queueOutsideSize, SIZE_LIMITS.queue); return { width: Math.round(h * QUEUE_RATIO), height: h }; }
+  if (kind === "queue") {
+    const h = clamp(settings.queueOutsideSize, SIZE_LIMITS.queue);
+    // the rays style can point any way round the disc, so its window is square with the disc in the middle
+    if ((settings.queueStyle || "rays") !== "circles") { const side = Math.round(h * QUEUE_RATIO); return { width: side, height: side }; }
+    return { width: Math.round(h * QUEUE_RATIO), height: h };
+  }
   return { width: clamp(settings.lyricsOutsideWidth, SIZE_LIMITS.lyricsW), height: clamp(settings.lyricsOutsideHeight, SIZE_LIMITS.lyricsH) };
 }
 
 // The settings that describe a window of this size.
-function sizePatch(kind, width, height) {
+function sizePatch(kind, width, height, settings = {}) {
   if (kind === "halo") return { haloOutsideSize: clamp(Math.max(width, height), SIZE_LIMITS.halo) };
-  if (kind === "queue") return { queueOutsideSize: clamp(height, SIZE_LIMITS.queue) };
+  if (kind === "queue") {
+    const rays = (settings.queueStyle || "rays") !== "circles";
+    return { queueOutsideSize: clamp(rays ? Math.min(width, height) / QUEUE_RATIO : height, SIZE_LIMITS.queue) };
+  }
   return { lyricsOutsideWidth: clamp(width, SIZE_LIMITS.lyricsW), lyricsOutsideHeight: clamp(height, SIZE_LIMITS.lyricsH) };
 }
 
@@ -65,16 +73,22 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
     return onScreen({ ...saved, ...size });
   }
 
-  // Which side the floating queue's disc is on. "auto" puts the disc on the side of the screen the window is nearer to,
-  // so the songs always fan out towards the middle of the screen and never run off the edge.
-  function queueSide(settings) {
+  // Which way the floating queue's songs fan out, as an angle in degrees (0 = to the right, 90 = down, 180 = to the left).
+  // "auto" points them from the disc towards the middle of the screen, so they turn all the way round as the window is
+  // dragged and never run off an edge. The other choices fix it to the left or right.
+  let lastAngle = 0;
+  function queueAngle(settings) {
     const choice = settings.queueOutsideSide || "auto";
-    if (choice === "left" || choice === "right") return choice;
+    if (choice === "left") return 0;
+    if (choice === "right") return 180;
     try {
       const bounds = alive("queue") ? wins.queue.getBounds() : wantedBounds("queue");
       const area = screen.getDisplayMatching(bounds).workArea;
-      return bounds.x + bounds.width / 2 > area.x + area.width / 2 ? "right" : "left";
-    } catch { return String(settings.queueCorner || "bottom-right").endsWith("right") ? "right" : "left"; }
+      const dx = area.x + area.width / 2 - (bounds.x + bounds.width / 2);
+      const dy = area.y + area.height / 2 - (bounds.y + bounds.height / 2);
+      if (Math.hypot(dx, dy) > Math.min(area.width, area.height) * .06) lastAngle = Math.round(Math.atan2(dy, dx) * 1800 / Math.PI) / 10;
+    } catch { /* keep the last angle */ }
+    return lastAngle;
   }
 
   function config(kind) {
@@ -87,7 +101,10 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
         fontFamily: s.lyricsFont,
       };
     }
-    if (kind === "queue") return { side: queueSide(s), style: s.queueStyle || "rays" };
+    if (kind === "queue") {
+      const angle = queueAngle(s);
+      return { angle, side: Math.cos(angle * Math.PI / 180) >= 0 ? "left" : "right", style: s.queueStyle || "rays" };
+    }
     return {};
   }
 
@@ -132,11 +149,11 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
         if (settings[def.x] !== x || settings[def.y] !== y) updateSettings({ [def.x]: x, [def.y]: y });
       }, 250);
     };
-    let shownSide = null;
+    let shownAngle = null;
     const followSide = () => {
-      if (kind !== "queue" || !alive(kind)) return;
-      const side = queueSide(getSettings());
-      if (side !== shownSide) { shownSide = side; win.webContents.send("entity-config", config(kind)); }
+      if (kind !== "queue" || !alive(kind) || win.webContents.isLoadingMainFrame()) return;
+      const cfg = config(kind);
+      if (shownAngle === null || Math.abs(cfg.angle - shownAngle) >= .5) { shownAngle = cfg.angle; win.webContents.send("entity-config", cfg); }
     };
     win.on("moved", () => { remember(); followSide(); });
     win.on("move", () => { remember(); followSide(); });
@@ -215,13 +232,18 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
       const dx = (Number(message.x) || 0) - r.x, dy = (Number(message.y) || 0) - r.y;
       let width = r.bounds.width + dx, height = r.bounds.height + dy;
       if (kind === "halo") width = height = clamp(Math.max(width, height), SIZE_LIMITS.halo);
-      else if (kind === "queue") { height = clamp(r.bounds.height + (dx / QUEUE_RATIO + dy) / 2, SIZE_LIMITS.queue); width = Math.round(height * QUEUE_RATIO); }
+      else if (kind === "queue") {
+        if ((getSettings().queueStyle || "rays") !== "circles") {
+          const side = Math.round(clamp((r.bounds.width + (dx + dy) / 2) / QUEUE_RATIO, SIZE_LIMITS.queue) * QUEUE_RATIO);
+          width = height = side;
+        } else { height = clamp(r.bounds.height + (dx / QUEUE_RATIO + dy) / 2, SIZE_LIMITS.queue); width = Math.round(height * QUEUE_RATIO); }
+      }
       else { width = clamp(width, SIZE_LIMITS.lyricsW); height = clamp(height, SIZE_LIMITS.lyricsH); }
       win.setBounds({ x: r.bounds.x, y: r.bounds.y, width, height });
     } else if (message.phase === "end" && resizing[kind]) {
       delete resizing[kind];
       const [width, height] = win.getSize();
-      updateSettings(sizePatch(kind, width, height));
+      updateSettings(sizePatch(kind, width, height, getSettings()));
     }
   }
 
@@ -229,7 +251,7 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
   function scale(kind, factor) {
     const settings = getSettings();
     const size = sizeOf(kind, settings);
-    updateSettings(sizePatch(kind, size.width * factor, size.height * factor));
+    updateSettings(sizePatch(kind, size.width * factor, size.height * factor, settings));
   }
 
   function menu(sender) {
@@ -242,7 +264,7 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
       queue: [["Small", 260], ["Medium", 340], ["Large", 460]],
       lyrics: [["Small", [520, 160]], ["Medium", [760, 220]], ["Large", [1100, 300]]],
     }[kind];
-    const setPreset = (value) => updateSettings(Array.isArray(value) ? sizePatch(kind, value[0], value[1]) : sizePatch(kind, value, value));
+    const setPreset = (value) => updateSettings(kind === "queue" ? { queueOutsideSize: value } : Array.isArray(value) ? sizePatch(kind, value[0], value[1], settings) : sizePatch(kind, value, value, settings));
     const template = [
       { label: def.label, enabled: false },
       { type: "separator" },
@@ -262,7 +284,7 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
       });
       template.push({
         label: "Side",
-        submenu: [["auto", "Automatic (towards the screen's middle)"], ["left", "Disc on the left"], ["right", "Disc on the right"]].map(([value, label]) => ({
+        submenu: [["auto", "Automatic (towards the screen's middle)"], ["left", "Always point right"], ["right", "Always point left"]].map(([value, label]) => ({
           label, type: "radio", checked: (settings.queueOutsideSide || "auto") === value, click: () => updateSettings({ queueOutsideSide: value }),
         })),
       });
