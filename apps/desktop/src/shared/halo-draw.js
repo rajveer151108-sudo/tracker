@@ -34,6 +34,8 @@
     ctx.closePath();
   }
 
+  // Blend two [r,g,b] colours; t = 0 gives a, t = 1 gives b.
+  const mixColour = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
 
   function create() {
@@ -84,7 +86,9 @@
         const x0 = cx + dx * edge, y0 = cy + dy * edge, x1 = cx + dx * (edge + len), y1 = cy + dy * (edge + len);
         const core = Math.max(1.4, R * .028);
         ctx.lineWidth = core * 2.6;
-        ctx.strokeStyle = rgba(glow, cfg.window ? .62 + level * .38 : .1 + level * .2);
+        // the ring uses both album colours: they slowly trade places around it as it turns
+        const barColour = mixColour(glow, glow2, .5 + .5 * Math.sin(angle * 2 + spin * 3));
+        ctx.strokeStyle = rgba(barColour, cfg.window ? .62 + level * .38 : .1 + level * .2);
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
         ctx.lineWidth = core;
         ctx.strokeStyle = rgba([255, 255, 255], (.34 + level * .6) * Math.min(1, .35 + k));
@@ -119,5 +123,5 @@
     return { draw };
   }
 
-  return { SHAPES, shapeRadius, outlinePath, create };
+  return { SHAPES, shapeRadius, outlinePath, mixColour, create };
 });
