@@ -73,6 +73,7 @@ const DEFAULTS = {
   lyricsOutsideBgOpacity: 60,
   lyricsOutsideTextColor: "#ffffff",
   lyricsOutsideAccentColor: "#ff7a90",
+  lyricsOutsideAccentAuto: true,
   lyricsOutsideBgColor: "#0b0b12",
   lyricsWinX: -1,
   lyricsWinY: -1,

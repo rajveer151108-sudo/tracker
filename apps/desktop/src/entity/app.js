@@ -73,14 +73,21 @@
     const textBox = root.querySelector(".ly-text");
     const prevEl = root.querySelector(".ly-prev"), curEl = root.querySelector(".ly-cur"), nextEl = root.querySelector(".ly-next");
     const artEl = root.querySelector(".ly-art");
-    let config = { bg: "transparent", bgOpacity: 60, font: 38, align: "center", textColor: "#ffffff", accentColor: "#ff7a90", bgColor: "#0b0b12" };
+    let config = { bg: "transparent", bgOpacity: 60, font: 38, align: "center", textColor: "#ffffff", accentColor: "#ff7a90", accentAuto: true, bgColor: "#0b0b12" };
+    let albumColours = { glow: null, glow2: null };
     let state = null, builtKey = "", wordEls = [], fitScale = 1, lastP = [];
     const FAMILY = { sans: 'ui-sans-serif, system-ui, -apple-system, sans-serif', serif: 'ui-serif, Georgia, "Times New Roman", serif', round: 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif' };
 
     function applyConfig() {
       root.dataset.bg = config.bg || "transparent";
       root.style.setProperty("--ly-text", config.textColor || "#ffffff");
-      root.style.setProperty("--ly-accent", config.accentColor || "#ff7a90");
+      // sung words: the album's colour (see highlight-colour.js) or the colour chosen in Settings
+      let accent = config.accentColor || "#ff7a90";
+      if (config.accentAuto !== false && window.HighlightColour && (albumColours.glow || albumColours.glow2)) {
+        const c = window.HighlightColour.pick(config.textColor || "#ffffff", albumColours.glow, albumColours.glow2);
+        accent = `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+      }
+      root.style.setProperty("--ly-accent", accent);
       root.style.setProperty("--ly-bg", config.bgColor || "#0b0b12");
       root.style.setProperty("--ly-op", String(num(config.bgOpacity, 60) / 100));
       root.style.setProperty("--ly-align", config.align === "left" ? "left" : "center");
@@ -102,11 +109,13 @@
     }
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let built = false;
-    // The old lines glide up and fade out on a copy while the new ones rise in underneath, so a change is a smooth
-    // hand-over instead of the text popping to something else.
+    let built = false, last = null, forwardTimer = 0;
+    const SCROLL_MS = 560, EASE = "cubic-bezier(.22,.9,.24,1)";
+    const restart = (el) => { el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; };
+
+    // Any change that is not simply "the next line": the old lines glide up and fade on a copy while the new ones rise in.
     function handOver() {
-      if (!built || reducedMotion || !textBox.firstElementChild) { built = true; return; }
+      if (!built || reducedMotion || !textBox.firstElementChild) return;
       root.querySelectorAll(".ly-ghost").forEach((old) => old.remove());
       const ghost = textBox.cloneNode(true);
       ghost.classList.add("ly-ghost");
@@ -116,11 +125,62 @@
       textBox.after(ghost);
     }
 
+    // The next line: everything moves up together. The line that was current shrinks into the "previous" place, the next
+    // one grows into the current place, the old previous line leaves at the top and a new next line comes in from below.
+    function forwardGhost() {
+      root.querySelectorAll(".ly-ghost").forEach((old) => old.remove());
+      clearTimeout(forwardTimer);
+      const rootRect = root.getBoundingClientRect();
+      const layer = textBox.cloneNode(false);
+      layer.className = textBox.className + " ly-ghost ly-fwd";
+      layer.setAttribute("aria-hidden", "true");
+      layer.style.fontSize = getComputedStyle(textBox).fontSize;
+      const items = {};
+      for (const [role, el] of [["prev", prevEl], ["cur", curEl], ["next", nextEl]]) {
+        const rect = el.getBoundingClientRect();
+        if (!rect.height) continue;
+        const copy = el.cloneNode(true);
+        copy.style.animation = "none";
+        copy.querySelectorAll("*").forEach((node) => { node.style.animation = "none"; });
+        Object.assign(copy.style, { position: "absolute", left: rect.left - rootRect.left + "px", top: rect.top - rootRect.top + "px", width: rect.width + "px", margin: "0", boxSizing: "border-box", willChange: "transform, opacity" });
+        layer.appendChild(copy);
+        items[role] = { el: copy, rect, size: parseFloat(getComputedStyle(el).fontSize) };
+      }
+      textBox.after(layer);
+      return { layer, items };
+    }
+
+    function runForward(ghost) {
+      const left = config.align === "left";
+      const place = (item, target) => {
+        const to = target.getBoundingClientRect();
+        const dx = left ? to.left - item.rect.left : (to.left + to.width / 2) - (item.rect.left + item.rect.width / 2);
+        const dy = (to.top + to.height / 2) - (item.rect.top + item.rect.height / 2);
+        const scale = parseFloat(getComputedStyle(target).fontSize) / (item.size || 1);
+        item.el.style.transformOrigin = left ? "0 50%" : "50% 50%";
+        return `translate(${dx}px, ${dy}px) scale(${scale})`;
+      };
+      const options = { duration: SCROLL_MS, easing: EASE, fill: "forwards" };
+      const { prev, cur, next } = ghost.items;
+      if (prev) {
+        const step = cur ? cur.rect.top - prev.rect.top : prev.rect.height * 1.6;
+        prev.el.animate([{ transform: "translate(0,0)", opacity: .42 }, { transform: `translate(0, ${-step}px)`, opacity: 0 }], options);
+      }
+      // the lines that stay change size on the way, then hand over to the real lines underneath at the end
+      if (cur) cur.el.animate([{ transform: "none", opacity: 1, offset: 0 }, { opacity: .42, offset: .6 }, { transform: place(cur, prevEl), opacity: 0, offset: 1 }], options);
+      if (next) next.el.animate([{ transform: "none", opacity: .42, offset: 0 }, { opacity: 1, offset: .6 }, { transform: place(next, curEl), opacity: 0, offset: 1 }], options);
+      forwardTimer = setTimeout(() => ghost.layer.remove(), SCROLL_MS + 80);
+    }
+
     function build() {
       const cur = state?.cur;
-      handOver();
-      prevEl.textContent = state?.prev || "";
-      nextEl.textContent = state?.next || "";
+      const lines = { prev: state?.prev || "", cur: cur?.text || "", next: state?.next || "" };
+      const forward = built && !reducedMotion && !!last?.cur && !!lines.cur && lines.prev === last.cur && lines.cur === last.next;
+      let ghost = null;
+      // `fwd` stays on until the next change that is not a step forward, so the finished entrance animations do not replay
+      if (forward) { ghost = forwardGhost(); textBox.classList.add("fwd"); } else { handOver(); textBox.classList.remove("fwd"); }
+      prevEl.textContent = lines.prev;
+      nextEl.textContent = lines.next;
       curEl.replaceChildren();
       wordEls = [];
       lastP = [];
@@ -138,9 +198,12 @@
           wordEls.push({ el: span, t: word.t, end: Math.max(word.t + .05, word.end) });
         });
       }
-      // replay the entrance
-      curEl.style.animation = "none"; void curEl.offsetWidth; curEl.style.animation = "";
+      // replay the entrances
+      restart(prevEl); restart(curEl); restart(nextEl);
       fitText();
+      if (ghost) runForward(ghost);
+      built = true;
+      last = lines;
     }
 
     window.entity.onConfig((next) => { config = { ...config, ...next }; applyConfig(); fitText(); });
@@ -149,6 +212,10 @@
       state = next;
       if (next.glow) root.style.setProperty("--g1", next.glow.join(","));
       if (next.glow2) root.style.setProperty("--g2", next.glow2.join(","));
+      if (JSON.stringify([next.glow, next.glow2]) !== JSON.stringify([albumColours.glow, albumColours.glow2])) {
+        albumColours = { glow: next.glow || null, glow2: next.glow2 || null };
+        applyConfig();
+      }
       if (next.art !== undefined && artEl.getAttribute("src") !== (next.art || "")) { if (next.art) artEl.src = next.art; else artEl.removeAttribute("src"); }
       if (key !== builtKey) { builtKey = key; build(); }
     });

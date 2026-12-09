@@ -10,7 +10,7 @@
     ["Lyrics", ["lyricsLayout", "lyricsFont", "lyricsSize", "lyricsOffsetX", "lyricsOffsetY"]],
     ["Floating Halo ring", ["haloOutside", "haloShape", "haloIntensity", "haloCover", "haloOutsideSize"]],
     ["Mini queue", ["queueEnabled", "queueSize", "queueOutside", "queueOutsideSize"]],
-    ["Floating lyrics", ["lyricsOutside", "lyricsOutsideBg", "lyricsOutsideBgOpacity", "lyricsOutsideFont", "lyricsOutsideWidth", "lyricsOutsideHeight", "lyricsOutsideTextColor", "lyricsOutsideAccentColor", "lyricsOutsideBgColor"]],
+    ["Floating lyrics", ["lyricsOutside", "lyricsOutsideBg", "lyricsOutsideBgOpacity", "lyricsOutsideFont", "lyricsOutsideWidth", "lyricsOutsideHeight", "lyricsOutsideTextColor", "lyricsOutsideAccentColor", "lyricsOutsideAccentAuto", "lyricsOutsideBgColor"]],
   ];
   const SAMPLE = ["we keep driving where the signals go", "hold the static, let it glow", "say my name before", "the morning breaks"];
   const FONTS = { sans: 'ui-sans-serif, system-ui, -apple-system, sans-serif', serif: 'ui-serif, Georgia, "Times New Roman", serif', round: 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif' };

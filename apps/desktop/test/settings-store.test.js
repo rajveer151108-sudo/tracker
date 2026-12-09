@@ -337,6 +337,9 @@ test("mini queue corner and the Pearl gel backdrop validate", () => {
     store.update({ queueCorner: "top-left", backdropStyle: "pearl" });
     assert.equal(store.get().queueCorner, "top-left");
     assert.equal(store.get().backdropStyle, "pearl");
+    assert.equal(store.get().lyricsOutsideAccentAuto, true);
+    store.update({ lyricsOutsideAccentAuto: false });
+    assert.equal(store.get().lyricsOutsideAccentAuto, false);
     store.update({ lyricsOutsideFamily: "futura" });
     assert.equal(store.get().lyricsOutsideFamily, "futura");
     store.update({ lyricsOutsideFamily: "comic-sans-9000" });

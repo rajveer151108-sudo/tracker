@@ -159,7 +159,9 @@
     { key: "lyricsOutsideHeight", label: "Window height", type: "range", min: 100, max: 700, step: 10, unit: "px" },
     { key: "lyricsOutsideAlign", label: "Text alignment", type: "choice", options: [["center", "Centre"], ["left", "Left"]] },
     { key: "lyricsOutsideTextColor", label: "Text colour", type: "color" },
-    { key: "lyricsOutsideAccentColor", label: "Sung / highlight colour", type: "color" },
+    { key: "lyricsOutsideAccentAuto", label: "Highlight from the album colours", type: "toggle",
+      hint: "Sung words use the album's main colour. If that is too close to your text colour they use the second colour, and if both are too close, a contrasting one." },
+    { key: "lyricsOutsideAccentColor", label: "Highlight colour (when the album colours are off)", type: "color" },
     { key: "lyricsOutsideBgColor", label: "Background colour", type: "color" },
 
     { type: "heading", label: "Screen glow" },

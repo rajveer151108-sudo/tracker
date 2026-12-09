@@ -98,7 +98,7 @@ function createEntityWindows({ BrowserWindow, Menu, screen, getSettings, updateS
     if (kind === "lyrics") {
       return {
         bg: s.lyricsOutsideBg, bgOpacity: s.lyricsOutsideBgOpacity, font: s.lyricsOutsideFont, align: s.lyricsOutsideAlign,
-        textColor: s.lyricsOutsideTextColor, accentColor: s.lyricsOutsideAccentColor, bgColor: s.lyricsOutsideBgColor,
+        textColor: s.lyricsOutsideTextColor, accentColor: s.lyricsOutsideAccentColor, accentAuto: s.lyricsOutsideAccentAuto !== false, bgColor: s.lyricsOutsideBgColor,
         fontFamily: s.lyricsFont, fontChoice: s.lyricsOutsideFamily || "follow",
       };
     }
