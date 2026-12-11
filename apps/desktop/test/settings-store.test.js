@@ -275,6 +275,15 @@ test("live backgrounds persist and their intensity is clamped", () => {
     assert.equal(store.get().waterRipple, 100);
     assert.equal(store.get().waterLinger, 0);
     assert.equal(store.get().waterTouch, false);
+    assert.equal(store.get().visualiserColours, "mood");
+    assert.equal(store.get().glitchAmount, 60);
+    store.update({ backdropStyle: "visualiser", visualiserColours: "rainbow", glitchAmount: 250 });
+    assert.equal(store.get().backdropStyle, "visualiser");
+    assert.equal(store.get().visualiserColours, "mood");
+    assert.equal(store.get().glitchAmount, 100);
+    store.update({ backdropStyle: "glitch", visualiserColours: "album" });
+    assert.equal(store.get().backdropStyle, "glitch");
+    assert.equal(store.get().visualiserColours, "album");
     for (const style of ["liquid", "warp"]) {
       store.update({ backdropStyle: style });
       assert.equal(store.get().backdropStyle, style);

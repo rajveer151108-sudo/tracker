@@ -464,6 +464,8 @@
       audioProductionAgreement = structure.productionAgreement;
       audioTonality = structure.tonality;
       audioOnsetDensity = structure.onsetDensity;
+      // the song's feel, for the Visualiser background
+      spectrumState.bpm = audioBpm; spectrumState.tonality = audioTonality; spectrumState.density = audioOnsetDensity;
     }
     audioBassLevel = norm;
     audioFluxLevel = syllableTarget;

@@ -108,8 +108,8 @@
     { type: "heading", label: "Background" },
     { key: "backdrop", label: "Show background", type: "toggle" },
     { key: "backdropStyle", label: "Style", type: "choice",
-      hint: "Canvas uses Spotify's looping visual when available. Liquid melt, Pearl gel, Water and Warp drive are live backgrounds that move with the music. Water also reacts to your cursor. Custom uses your own picture. Blackout removes every background light.",
-      options: [["blur", "Blurred"], ["album", "Album tour"], ["canvas", "Canvas"], ["liquid", "Liquid melt"], ["pearl", "Pearl gel"], ["water", "Water"], ["warp", "Warp drive"], ["custom", "My picture"], ["black", "Blackout"]] },
+      hint: "Canvas uses Spotify's looping visual when available. Liquid melt, Pearl gel, Water and Warp drive are live backgrounds that move with the music. Water also reacts to your cursor. Visualiser paints colours that follow the feel of the song; Glitch tears the cover apart on the hits. Custom uses your own picture. Blackout removes every background light.",
+      options: [["blur", "Blurred"], ["album", "Album tour"], ["canvas", "Canvas"], ["liquid", "Liquid melt"], ["pearl", "Pearl gel"], ["water", "Water"], ["visualiser", "Visualiser"], ["glitch", "Glitch"], ["warp", "Warp drive"], ["custom", "My picture"], ["black", "Blackout"]] },
     { key: "backdropLive", label: "Live background intensity", type: "range", min: 0, max: 100, step: 1, unit: "%",
       hint: "How strongly Liquid melt and Warp drive move and glow. Lower is calmer; the other background styles ignore it." },
     { key: "waterTouch", label: "Water reacts to the cursor", type: "toggle",
@@ -120,6 +120,11 @@
       hint: "How big the cursor wake, splashes and raindrops are." },
     { key: "waterLinger", label: "Water ripple lifetime", type: "range", min: 0, max: 100, step: 5, unit: "%",
       hint: "How long ripples keep travelling before they fade. Low is a thick, quiet pond; high lets waves cross the whole window and bounce back." },
+    { key: "visualiserColours", label: "Visualiser colours", type: "choice",
+      hint: "Follow the song: slow, dark songs sink into deep blues and violets, bright, fast ones burst into warm and vivid colours. Album colours keeps the same movement but paints it with the cover's colours.",
+      options: [["mood", "Follow the song"], ["album", "Album colours"]] },
+    { key: "glitchAmount", label: "Glitch strength", type: "range", min: 0, max: 100, step: 5, unit: "%",
+      hint: "How hard the Glitch background tears and splits the cover on each hit. 0% leaves just the scanlines." },
     { type: "button", label: "Reset water", hint: "Puts the four Water settings back to their defaults.",
       button: "Reset water", action: () => window.tracker.setSettings({ waterTouch: true, waterRain: true, waterRipple: 60, waterLinger: 55 }) },
     { type: "button", label: "Custom lyrics background", hint: "Imports a private local copy of your picture and keeps it behind every song until you change it.",
@@ -478,6 +483,8 @@
     root.style.setProperty("--water-ripple", String((settings.waterRipple == null ? 60 : settings.waterRipple) / 100));
     root.style.setProperty("--water-linger", String((settings.waterLinger == null ? 55 : settings.waterLinger) / 100));
     root.style.setProperty("--water-rain", settings.waterRain === false ? "0" : "1");
+    root.style.setProperty("--vis-album", settings.visualiserColours === "album" ? "1" : "0");
+    root.style.setProperty("--glitch-amount", String((settings.glitchAmount == null ? 60 : settings.glitchAmount) / 100));
     root.style.setProperty("--water-touch", settings.waterTouch === false ? "0" : "1");
     root.style.setProperty("--bg-dance", String((settings.backdropDance == null ? 60 : settings.backdropDance) / 100));
     const wantedBackdropKey = settings.backdropStyle + ":" + (settings.backdropTourFocus || "smart") + ":" + (settings.lyricsCustomBackground || "");

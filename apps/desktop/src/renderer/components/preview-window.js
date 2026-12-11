@@ -215,7 +215,7 @@
     if (style === "off" || style === "black") wrap.classList.add("blackBackdrop");
     else if (style === "custom") { const d = el("div", "customBd"); d.style.backgroundImage = settings.lyricsCustomBackground ? 'url("' + settings.lyricsCustomBackground + '")' : u; wrap.appendChild(d); }
     else if (style === "album" || style === "canvas") { const d = el("div", "alb"); d.style.backgroundImage = u; wrap.appendChild(d); }
-    else if (style === "liquid" || style === "pearl" || style === "water" || style === "warp") {
+    else if (style === "liquid" || style === "pearl" || style === "water" || style === "visualiser" || style === "glitch" || style === "warp") {
       wrap.classList.add("liveBd", "live-" + style);
       const base = el("div", "bd liveBase"); base.style.backgroundImage = u; wrap.appendChild(base);
       bdBox.appendChild(wrap);

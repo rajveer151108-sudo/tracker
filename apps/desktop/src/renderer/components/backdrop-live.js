@@ -512,6 +512,222 @@ void main(){
     return true;
   }
 
+  // --------------------------------------------------------- Visualiser, Glitch
+  // Both read the live spectrum as a 48x1 texture plus a smoothed "feel" of the song:
+  // pace (slow ballad 0 .. fast and busy 1) and brightness (dark, bass-heavy 0 .. bright, airy 1).
+  const FRAG_VIS = FRAG_HEAD + `
+uniform sampler2D uBands; uniform float uPace, uBright, uBass, uTreble, uRing, uAlbum, uDrop;
+vec3 pal(float x, float pace, float bright){
+  // calm, slow songs live in deep blues and violets with a little teal; lively, bright songs open into
+  // magenta, orange, gold and cyan. The music decides where on that range the colours sit.
+  vec3 calmA = vec3(.05, .08, .28), calmB = vec3(.18, .1, .48), calmC = vec3(.05, .42, .55);
+  vec3 hotA = vec3(.95, .2, .55), hotB = vec3(1., .55, .12), hotC = vec3(.15, .85, 1.);
+  float m = clamp(pace * .6 + bright * .55, 0., 1.);
+  vec3 a = mix(calmA, hotA, m), b = mix(calmB, hotB, m), c = mix(calmC, hotC, m);
+  float f = fract(x);
+  vec3 col = f < .333 ? mix(a, b, f * 3.) : f < .666 ? mix(b, c, (f - .333) * 3.) : mix(c, a, (f - .666) * 3.);
+  return col;
+}
+float band(float x){ return texture(uBands, vec2(clamp(x, 0., 1.), .5)).r; }
+void main(){
+  vec2 uv = vUv;
+  vec2 p = (uv - .5) * vec2(uAspect, 1.);
+  float r = length(p), ang = atan(p.y, p.x);
+  float t = uTime;
+  // flowing ink: slow and wide for calm songs, tighter and quicker swirls for busy ones
+  float zoom = mix(1.1, 2.2, uPace);
+  vec2 q = p * zoom;
+  vec2 w1 = vec2(fbm(q + vec2(t * .05, -t * .04)), fbm(q + vec2(3.1, 1.7) - t * .045));
+  vec2 w2 = vec2(fbm(q + 2.2 * w1 + vec2(1.3, 8.1) + t * .03), fbm(q + 2.2 * w1 + vec2(6.2, 2.4) - t * .035));
+  float ink = fbm(q + 2.6 * w2 + uBass * .6);
+  // the spectrum as a soft bloom around the middle, mirrored so it stays balanced
+  float sx = abs(ang) / 3.14159;
+  float avg = (band(.1) + band(.3) + band(.5) + band(.7)) * .25;
+  float spec = mix(avg, band(sx * .85), smoothstep(.03, .22, r));     // no spokes meeting in the middle
+  float bloomR = .16 + spec * (.22 + .2 * uEnergy) + uBass * .08;
+  float bloom = smoothstep(bloomR + .18, bloomR - .05, r) * (.35 + spec);
+  // a ring rolls outward on each beat
+  float ring = smoothstep(.035, 0., abs(r - uRing * .9)) * (1. - uRing) * (.4 + uEnergy * .6);
+  vec3 c1 = pal(ink * 1.4 + t * .02, uPace, uBright);
+  vec3 c2 = pal(ink * 1.4 + .33 + sx * .4 + t * .02, uPace, uBright);
+  vec3 alb = mix(uGlow, uGlow2, ink);
+  vec3 col = mix(c1, c2, smoothstep(.35, .75, w2.x));
+  col = mix(col, mix(col, alb, .75), uAlbum);
+  col *= .35 + ink * .9;
+  col += mix(c2, vec3(1.), .25 + .3 * uBright) * bloom * (.5 + .5 * uK);
+  col += mix(c1, vec3(1.), .5) * ring;
+  // treble sparkles: few and slow when calm, many when the song is bright
+  vec2 g = uv * vec2(uAspect, 1.) * 26.;
+  float sp = hash(floor(g) + floor(t * (1. + uPace * 4.)));
+  float star = smoothstep(.985 - uTreble * .03, 1., sp) * smoothstep(.45, 0., length(fract(g) - .5));
+  col += star * mix(vec3(.6, .7, 1.), vec3(1., .9, .7), uBright) * (.4 + uTreble);
+  col += vec3(1.) * uDrop * .08;
+  col = col / (1. + col * .45) * 1.25;                                 // soft roll-off so loud songs glow instead of clipping white
+  col *= 1. - .35 * smoothstep(.45, 1.15, length(uv - .5) * 1.5);
+  // the cover glows faintly through when there is one, so each song keeps its own character
+  if (uHas > .5) col = mix(col, col * (.7 + texture(uArt, coverUv(uv, .9), 5.).rgb * .8), .35);
+  o = vec4(col, 1.);
+}`;
+
+  const FRAG_GLITCH = FRAG_HEAD + `
+uniform sampler2D uBands; uniform float uHit, uGlitch, uSeed, uBass;
+void main(){
+  vec2 uv = vUv;
+  float amt = uGlitch * (.15 + uHit * 1.1 + uBass * .2);
+  // tear the picture into horizontal slices that jump sideways on hits
+  float rows = mix(14., 46., hash(vec2(uSeed, 3.)));
+  float row = floor(uv.y * rows);
+  float hr = hash(vec2(row, uSeed));
+  float shift = (hr - .5) * step(1. - amt * .6, hash(vec2(row * 1.7, uSeed + 1.))) * amt * .32;
+  // big blocks that drift for a moment
+  vec2 blk = floor(uv * vec2(8., 6.));
+  float hb = hash(blk + uSeed * 7.1);
+  float hitAmt = uGlitch * uHit;
+  vec2 bshift = step(1. - hitAmt * .3, hb) * (vec2(hash(blk + 2.), hash(blk + 5.)) - .5) * .12 * amt;
+  vec2 g = uv + vec2(shift, 0.) + bshift;
+  float split = (.002 + amt * .018) * (1. + uBass);
+  vec2 cu = coverUv(g, .72);
+  vec3 col;
+  if (uHas > .5) {
+    col.r = texture(uArt, clamp(cu + vec2(split, 0.), .001, .999), .4).r;
+    col.g = texture(uArt, clamp(cu, .001, .999), .4).g;
+    col.b = texture(uArt, clamp(cu - vec2(split, split * .4), .001, .999), .4).b;
+  } else {
+    col = mix(uGlow, uGlow2, g.y) * .7;
+  }
+  // colour-quantised blocks on strong hits
+  float q = step(1. - hitAmt * .2, hash(blk * 3.3 + uSeed));
+  col = mix(col, floor(col * 4.) / 4. * mix(vec3(1.), uGlow / max(.2, max(uGlow.r, max(uGlow.g, uGlow.b))), .5), q);
+  // scanlines, a rolling bright band and grain
+  float scan = .9 + .1 * sin(uv.y * 900.);
+  float roll = smoothstep(.04, 0., abs(fract(uv.y - uTime * .08) - .5)) * .08 * uGlitch;
+  float grain = (hash(uv * 800. + uTime) - .5) * .08 * uGlitch;
+  col = col * scan + roll + grain;
+  // loud bands flash thin lines of digital noise across the picture
+  float b = texture(uBands, vec2(fract(row / rows * 3.7 + uSeed), .5)).r;
+  col += step(.985 - b * .02 * uHit, hash(vec2(row, floor(uTime * 24.)))) * mix(uGlow2, vec3(1.), .4) * .5 * uGlitch;
+  col *= .8 + .2 * uK;
+  col *= 1. - .3 * smoothstep(.45, 1.15, length(uv - .5) * 1.5);
+  o = vec4(col, 1.);
+}`;
+
+  function mountReactive(wrap, url, kind) {
+    const canvas = document.createElement("canvas");
+    canvas.className = "liveCanvas reactiveCanvas " + kind + "Canvas";
+    const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power", preserveDrawingBuffer: false });
+    if (!gl) return false;
+    let prog;
+    try { prog = glProgram(gl, kind === "glitch" ? FRAG_GLITCH : FRAG_VIS); } catch (error) { console.warn(kind + " shader failed", error); return false; }
+    wrap.appendChild(canvas);
+    gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, "a");
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const U = {};
+    for (const name of ["uArt", "uHas", "uTime", "uAspect", "uEnergy", "uPulse", "uK", "uArtAspect", "uGlow", "uGlow2", "uBands",
+      "uPace", "uBright", "uBass", "uTreble", "uRing", "uAlbum", "uDrop", "uHit", "uGlitch", "uSeed"]) U[name] = gl.getUniformLocation(prog, name);
+    const tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([10, 10, 14, 255]));
+    let has = 0, artAspect = 1;
+    if (url) {
+      const art = new Image();
+      art.crossOrigin = "anonymous";
+      art.onload = () => {
+        try {
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+          artAspect = (art.naturalWidth || 1) / (art.naturalHeight || 1);
+          has = 1;
+        } catch (error) { console.warn(kind + " could not use the cover", error); }
+      };
+      art.src = url;
+    }
+    const bandTex = gl.createTexture();
+    const bandBytes = new Uint8Array(48 * 4);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, bandTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 48, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, bandBytes);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    const norm = (c) => c.map((v) => v / 255);
+    let last = performance.now(), frame = 0, skip = false, phase = 0, swell = 0;
+    let pace = .4, bright = .4, bass = 0, treble = 0, ring = 1, wasPulse = false, hit = 0, seed = 1, nextSeed = 0;
+    const draw = (now) => {
+      const t = now / 1000;
+      const s = signals(t);
+      const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
+      const sp = window.AfterglowSpectrum || {};
+      // the feel of the song, eased slowly so the colours drift rather than jump
+      let lo = 0, mid = 0, hi = 0;
+      for (let i = 0; i < 48; i++) { const v = s.bands[i]; if (i < 10) lo += v; else if (i < 30) mid += v; else hi += v; }
+      lo /= 10; mid /= 20; hi /= 18;
+      const bpm = Number(sp.bpm) || 0;
+      const tempo = bpm ? Math.max(0, Math.min(1, (bpm - 70) / 80)) : .4;
+      const busy = Math.max(0, Math.min(1, Number(sp.density) || 0));
+      const paceTarget = Math.max(0, Math.min(1, tempo * .45 + busy * .3 + s.energy * .35 + s.flow * .1));
+      const brightTarget = Math.max(0, Math.min(1, (hi * 2.2 + mid * .6) / Math.max(.15, lo + mid + hi) * .9 + s.energy * .25 - .15));
+      pace += (paceTarget - pace) * Math.min(1, dt * .35);
+      bright += (brightTarget - bright) * Math.min(1, dt * .35);
+      bass += (lo - bass) * Math.min(1, dt * (lo > bass ? 14 : 4));
+      treble += (hi - treble) * Math.min(1, dt * 6);
+      swell += ((s.energy * .7 + s.pulse * .4 + s.drop * .8) - swell) * Math.min(1, dt * 2);
+      const pulsing = s.pulse > .5 || s.impact > .6;
+      if (pulsing && !wasPulse) { ring = 0; hit = Math.min(1.4, hit + .6 + s.impact * .5); seed = Math.random() * 100; }
+      wasPulse = pulsing;
+      ring = Math.min(1, ring + dt * (.7 + pace * .9));
+      hit = Math.max(0, hit - dt * 3.2);
+      if (kind === "glitch" && now > nextSeed) { seed = hit > .1 ? Math.random() * 100 : seed; nextSeed = now + 60 + Math.random() * 120; }
+      phase += dt * (.35 + pace * .9 + swell * .3) * (.45 + s.k * .6);
+      const battery = document.body.dataset.performance === "battery";
+      const scale = battery ? .4 : kind === "glitch" ? .75 : .55;
+      const w = Math.max(2, Math.round(canvas.clientWidth * scale)), h = Math.max(2, Math.round(canvas.clientHeight * scale));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      gl.viewport(0, 0, w, h);
+      for (let i = 0; i < 48; i++) bandBytes[i * 4] = Math.max(0, Math.min(255, s.bands[i] * 255));
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bandTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 48, 1, gl.RGBA, gl.UNSIGNED_BYTE, bandBytes);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.uniform1i(U.uArt, 0); gl.uniform1i(U.uBands, 1);
+      gl.uniform1f(U.uHas, has); gl.uniform1f(U.uTime, phase); gl.uniform1f(U.uAspect, w / h);
+      gl.uniform1f(U.uEnergy, Math.min(1.5, swell)); gl.uniform1f(U.uPulse, Math.min(1, s.pulse));
+      gl.uniform1f(U.uK, .25 + s.k * .9); gl.uniform1f(U.uArtAspect, artAspect);
+      gl.uniform3fv(U.uGlow, norm(colour("--glow", "255,120,140"))); gl.uniform3fv(U.uGlow2, norm(colour("--glow2", "120,160,255")));
+      gl.uniform1f(U.uPace, pace); gl.uniform1f(U.uBright, bright); gl.uniform1f(U.uBass, Math.min(1, bass * 1.4)); gl.uniform1f(U.uTreble, Math.min(1, treble * 2));
+      gl.uniform1f(U.uRing, ring); gl.uniform1f(U.uDrop, Math.min(1, s.drop));
+      gl.uniform1f(U.uAlbum, num("--vis-album", 0) > .5 ? 1 : 0);
+      gl.uniform1f(U.uHit, Math.min(1, hit)); gl.uniform1f(U.uGlitch, num("--glitch-amount", .6) * (.4 + s.k * .7)); gl.uniform1f(U.uSeed, seed);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+    const tick = (now) => {
+      if (!canvas.isConnected) return;
+      frame = requestAnimationFrame(tick);
+      if (document.hidden) { last = now; return; }
+      if (document.body.dataset.performance === "battery") { skip = !skip; if (skip) return; }
+      draw(now);
+    };
+    canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); cancelAnimationFrame(frame); });
+    window.__reactiveDebug = { draw };
+    if (reduced()) { requestAnimationFrame((now) => { phase = 3; hit = 0; draw(now); }); return true; }
+    frame = requestAnimationFrame(tick);
+    return true;
+  }
+
   // Calmer fallback: the cover, blurred and slowly turning in a few overlapping layers.
   function mountLiquidCanvas(wrap, url) {
     const canvas = document.createElement("canvas");
@@ -559,6 +775,7 @@ void main(){
     mount(wrap, kind, url) {
       if (kind === "warp") mountWarp(wrap);
       else if (kind === "liquid" || kind === "pearl") mountLiquid(wrap, url, kind);
+      else if (kind === "visualiser" || kind === "glitch") { if (!mountReactive(wrap, url, kind)) mountLiquidCanvas(wrap, url); }
       else if (kind === "water") { if (!mountWater(wrap, url)) mountLiquidCanvas(wrap, url); }
     },
   };
