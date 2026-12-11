@@ -139,6 +139,21 @@
     { key: "backdropDance", label: "Background dance", type: "range", min: 0, max: 100, step: 5, unit: "%",
       hint: "How much the background breathes with the beat. It always stays relative to your Opacity, so a dim background pulses gently instead of flashing. 0% keeps it still; needs Glow dance on." },
 
+    { type: "heading", label: "Scenery mode" },
+    { type: "button", label: "Scenery mode", hint: "A calm full-window scene with the Halo ring in the middle and a few lines of lyrics at the side. Press C to open or close it; ↑ and ↓ change the scene.",
+      button: "Open Scenery", action: () => window.Scenery?.open() },
+    { key: "sceneryScene", label: "Scene", type: "choice",
+      options: [["lake", "Night lake"], ["rain", "Rainy window"], ["clouds", "Drifting clouds"], ["forest", "Misty forest"], ["custom", "Your picture"]] },
+    { type: "button", label: "Your own scenery picture", hint: "Imports a private copy of a photo to use as the scene. It stays until you clear it, even after Reset.",
+      button: "Choose picture", action: () => window.Scenery?.choosePicture() },
+    { type: "button", label: "Clear scenery picture", button: "Clear picture", action: () => window.Scenery?.clearPicture() },
+    { key: "sceneryLyrics", label: "Show lyrics", type: "toggle" },
+    { key: "sceneryLyricsSide", label: "Lyrics side", type: "choice", options: [["left", "Left"], ["right", "Right"]] },
+    { key: "sceneryHalo", label: "Show the Halo ring", type: "toggle", hint: "Uses the shape, intensity and cover settings of the Halo ring." },
+    { key: "sceneryAlbumTint", label: "Tint scenes with the album colours", type: "toggle" },
+    { key: "sceneryMusic", label: "How much the scene reacts to the music", type: "range", min: 0, max: 100, step: 5, unit: "%",
+      hint: "Ripples on the lake, fireflies, light through the clouds. 0% keeps the scene completely still apart from its own slow drift." },
+
     { type: "heading", label: "Halo ring (outside Afterglow)" },
     { key: "haloOutside", label: "Show Halo ring above other apps", type: "toggle",
       hint: "A ring of live audio bars around a spinning cover, floating over your desktop. Drag it anywhere, right-click it for settings or to close it, and drag its corner to resize." },
@@ -483,6 +498,7 @@
     root.style.setProperty("--water-ripple", String((settings.waterRipple == null ? 60 : settings.waterRipple) / 100));
     root.style.setProperty("--water-linger", String((settings.waterLinger == null ? 55 : settings.waterLinger) / 100));
     root.style.setProperty("--water-rain", settings.waterRain === false ? "0" : "1");
+    window.Scenery?.applySettings();
     root.style.setProperty("--vis-album", settings.visualiserColours === "album" ? "1" : "0");
     root.style.setProperty("--glitch-amount", String((settings.glitchAmount == null ? 60 : settings.glitchAmount) / 100));
     root.style.setProperty("--water-touch", settings.waterTouch === false ? "0" : "1");

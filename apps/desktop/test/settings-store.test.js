@@ -284,6 +284,15 @@ test("live backgrounds persist and their intensity is clamped", () => {
     store.update({ backdropStyle: "glitch", visualiserColours: "album" });
     assert.equal(store.get().backdropStyle, "glitch");
     assert.equal(store.get().visualiserColours, "album");
+    assert.equal(store.get().sceneryScene, "lake");
+    assert.equal(store.get().sceneryLyricsSide, "left");
+    store.update({ sceneryScene: "forest", sceneryLyricsSide: "middle", sceneryMusic: 900, sceneryCustomPicture: "afterglow-media://background/x.jpg" });
+    assert.equal(store.get().sceneryScene, "forest");
+    assert.equal(store.get().sceneryLyricsSide, "left");
+    assert.equal(store.get().sceneryMusic, 100);
+    store.reset();
+    assert.equal(store.get().sceneryScene, "lake");
+    assert.equal(store.get().sceneryCustomPicture, "afterglow-media://background/x.jpg");
     for (const style of ["liquid", "warp"]) {
       store.update({ backdropStyle: style });
       assert.equal(store.get().backdropStyle, style);

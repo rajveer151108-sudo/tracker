@@ -49,6 +49,13 @@ const DEFAULTS = {
   waterRipple: 60,
   waterLinger: 55,
   visualiserColours: "mood",
+  sceneryScene: "lake",
+  sceneryLyricsSide: "left",
+  sceneryLyrics: true,
+  sceneryHalo: true,
+  sceneryAlbumTint: true,
+  sceneryMusic: 40,
+  sceneryCustomPicture: "",
   glitchAmount: 60,
   haloEnabled: false,
   haloShape: "circle",
@@ -118,6 +125,7 @@ const LIMITS = {
   waterRipple: [0, 100],
   waterLinger: [0, 100],
   glitchAmount: [0, 100],
+  sceneryMusic: [0, 100],
   haloSize: [6, 40],
   haloX: [0, 100],
   haloY: [0, 100],
@@ -162,6 +170,8 @@ const ENUMS = {
   lyricsOutsideBg: ["transparent", "solid", "frosted", "album", "aurora"],
   lyricsOutsideAlign: ["center", "left"],
   visualiserColours: ["mood", "album"],
+  sceneryScene: ["lake", "rain", "clouds", "forest", "custom"],
+  sceneryLyricsSide: ["left", "right"],
   backdropTourFocus: ["smart", "center", "corners"],
   glowStyle: GLOW_STYLES,
   glowScope: ["everywhere", "tracker"],
@@ -254,6 +264,7 @@ function createSettingsStore(app) {
     const before = { ...settings };
     settings = { ...DEFAULTS, directorLyricsLayouts: [...DEFAULTS.directorLyricsLayouts], directorGlowStyles: [...DEFAULTS.directorGlowStyles] };
     if (before.lyricsCustomBackground) settings.lyricsCustomBackground = before.lyricsCustomBackground;
+    if (before.sceneryCustomPicture) settings.sceneryCustomPicture = before.sceneryCustomPicture;
     save();
     return { before, settings };
   }
