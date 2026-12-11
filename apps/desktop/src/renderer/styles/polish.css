@@ -342,3 +342,4 @@ body.halo-cut:is([data-layout="stack"], [data-layout="wordstack"]) #stage {
 }
 .liquidCanvas { filter: saturate(1.12) contrast(1.03) blur(1.5px); transform: scale(1.04); }
 .liquidCanvas.pearlCanvas { filter: saturate(1) contrast(1.02) blur(1px); }
+.waterCanvas { filter: saturate(1.05) contrast(1.02); }

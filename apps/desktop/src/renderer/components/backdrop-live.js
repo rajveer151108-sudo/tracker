@@ -1,5 +1,5 @@
 // =====================================================================
-// Live backgrounds: Liquid melt, Halo ring, Warp drive
+// Live backgrounds: Liquid melt, Pearl gel, Water, Warp drive
 // They read the same music signals as the rest of the app (--sync-pulse,
 // --sync-flow, --glow-motion-*) plus the 48-band spectrum from beat.js, and
 // fall back to a gentle synthetic motion when no audio is being analysed.
@@ -283,6 +283,235 @@ void main(){
     return true;
   }
 
+
+  // -------------------------------------------------------------------- Water
+  // The cover seen through a clear water surface. A small wave simulation (height and velocity, two textures
+  // swapped every step) runs on the GPU: the cursor leaves a wake, a click drops a stone, rain and the beat add
+  // quiet rings, and waves bounce off the edges and fade away. The surface bends the cover and catches light.
+  const FRAG_WATER_SIM = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uS; uniform vec2 uTexel; uniform float uDamp, uSpeed, uAspect; uniform int uN; uniform vec4 uDrops[8];
+void main(){
+  vec4 c = texture(uS, vUv);
+  float avg = (texture(uS, vUv - vec2(uTexel.x, 0.)).r + texture(uS, vUv + vec2(uTexel.x, 0.)).r + texture(uS, vUv - vec2(0., uTexel.y)).r + texture(uS, vUv + vec2(0., uTexel.y)).r) * .25;
+  float v = (c.g + (avg - c.r) * uSpeed) * uDamp;
+  float h = (c.r + v) * (1. - .0008);
+  for (int i = 0; i < 8; i++) {
+    if (i >= uN) break;
+    vec4 d = uDrops[i];
+    vec2 q = (vUv - d.xy) * vec2(uAspect, 1.);
+    float r2 = dot(q, q) / (d.z * d.z);
+    // a ring with no net volume, so a splash settles instead of raising the whole surface
+    h += d.w * (exp(-r2) - .5 * exp(-r2 * .5));
+  }
+  o = vec4(h, v, 0., 1.);
+}`;
+  const FRAG_WATER = FRAG_HEAD + `
+uniform sampler2D uS; uniform vec2 uTexel; uniform float uGain;
+void main(){
+  vec2 uv = vUv;
+  float h = texture(uS, uv).r;
+  float hl = texture(uS, uv - vec2(uTexel.x, 0.)).r, hr = texture(uS, uv + vec2(uTexel.x, 0.)).r;
+  float hd = texture(uS, uv - vec2(0., uTexel.y)).r, hu = texture(uS, uv + vec2(0., uTexel.y)).r;
+  vec2 s = vec2(hr - hl, hu - hd) * .5 * uGain;
+  float lap = (hl + hr + hd + hu - 4. * h) * uGain;
+  // a faint resting swell, a little livelier with the music
+  vec2 p = (uv - .5) * vec2(uAspect, 1.) * 2.6;
+  float t = uTime;
+  vec2 amb = vec2(fbm3(p + vec2(t * .07, t * .03)) - fbm3(p + vec2(.06, 0.) + vec2(t * .07, t * .03)), fbm3(p + vec2(0., t * .05) + 3.1) - fbm3(p + vec2(0., .06) + vec2(0., t * .05) + 3.1)) * (.6 + uEnergy * .5);
+  s += amb * .5;
+  vec3 n = normalize(vec3(-s * 1.5, 1.));
+  vec2 cuv = coverUv(uv, .78) - s * .9;
+  vec3 art = uHas > .5 ? texture(uArt, clamp(cuv, .001, .999), .6).rgb : mix(uGlow, uGlow2, uv.y) * .6;
+  float depth = length(s) * 3.;
+  vec3 col = art * (.86 - .05 * depth);
+  col = mix(col, col * mix(vec3(.82, .93, 1.), vec3(1.), .4), .5);
+  col *= 1. + clamp(-lap * 5., -.35, .6);             // light gathers where the surface dips, thins where it rises
+  col += uGlow2 * .035 * uK;
+  vec3 L = normalize(vec3(-.4 + .15 * sin(uTime * .2), .6, .72));
+  float spec = pow(max(dot(n, normalize(L + vec3(0., 0., 1.))), 0.), 160.) * (.6 + uPulse * .4);
+  float wide = pow(max(dot(n, normalize(L + vec3(0., 0., 1.))), 0.), 24.) * .09;
+  float fres = pow(1. - max(n.z, 0.), 3.);
+  col += vec3(1., .98, .94) * (spec * .95 + wide) * (.4 + .6 * uK);
+  col += mix(uGlow2, vec3(.85, .92, 1.), .55) * fres * .55 * uK;
+  col *= 1. - .3 * smoothstep(.4, 1.1, length(uv - .5) * 1.5);
+  o = vec4(col, 1.);
+}`;
+
+  function mountWater(wrap, url) {
+    const canvas = document.createElement("canvas");
+    canvas.className = "liveCanvas waterCanvas";
+    const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power", preserveDrawingBuffer: false });
+    if (!gl || !(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"))) return false;
+    let simProg, drawProg;
+    try { simProg = glProgram(gl, FRAG_WATER_SIM); drawProg = glProgram(gl, FRAG_WATER); } catch (error) { console.warn("Water shader failed", error); return false; }
+    wrap.appendChild(canvas);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const uniforms = (prog, names) => { const out = {}; for (const name of names) out[name] = gl.getUniformLocation(prog, name); return out; };
+    const SU = uniforms(simProg, ["uS", "uTexel", "uDamp", "uSpeed", "uAspect", "uN", "uDrops"]);
+    const DU = uniforms(drawProg, ["uArt", "uHas", "uTime", "uAspect", "uEnergy", "uPulse", "uK", "uArtAspect", "uGlow", "uGlow2", "uS", "uTexel", "uGain"]);
+    const bindQuad = (prog) => { const loc = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0); };
+
+    // the cover
+    const tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([10, 10, 14, 255]));
+    let has = 0, artAspect = 1;
+    if (url) {
+      const art = new Image();
+      art.crossOrigin = "anonymous";
+      art.onload = () => {
+        try {
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+          artAspect = (art.naturalWidth || 1) / (art.naturalHeight || 1);
+          has = 1;
+        } catch (error) { console.warn("Water could not use the cover", error); }
+      };
+      art.src = url;
+    }
+
+    // the wave state: red = height, green = velocity, swapped every step
+    let simW = 0, simH = 0, cur = 0;
+    const states = [0, 1].map(() => ({ tex: gl.createTexture(), fbo: gl.createFramebuffer() }));
+    const sizeSim = (aspect) => {
+      const h = document.body.dataset.performance === "battery" ? 128 : 176;
+      const w = Math.max(96, Math.min(420, Math.round(h * aspect)));
+      if (w === simW && h === simH) return;
+      simW = w; simH = h;
+      for (const st of states) {
+        gl.bindTexture(gl.TEXTURE_2D, st.tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, simW, simH, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, st.fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, st.tex, 0);
+        gl.viewport(0, 0, simW, simH); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    };
+
+    // things that disturb the water, in uv units
+    const queue = [];
+    const drop = (x, y, radius, strength) => { if (queue.length < 8) queue.push(x, y, radius, strength); };
+    const settings = () => ({ ripple: num("--water-ripple", .6), linger: num("--water-linger", .55), rain: num("--water-rain", 1) > .5, touch: num("--water-touch", 1) > .5 });
+    let lastPoint = null, lastAt = 0;
+    const toUv = (event) => {
+      const r = canvas.getBoundingClientRect();
+      if (!r.width || !r.height) return null;
+      const x = (event.clientX - r.left) / r.width, y = 1 - (event.clientY - r.top) / r.height;
+      return x < -.02 || x > 1.02 || y < -.02 || y > 1.02 ? null : { x, y };
+    };
+    const onMove = (event) => {
+      if (reduced() || !canvas.isConnected) return;
+      const { ripple, touch } = settings();
+      if (!touch || document.hidden) return;
+      const p = toUv(event), now = performance.now();
+      if (!p) { lastPoint = null; return; }
+      if (lastPoint && now - lastAt < 250) {
+        const dx = (p.x - lastPoint.x) * (canvas.clientWidth / Math.max(1, canvas.clientHeight)), dy = p.y - lastPoint.y;
+        const dist = Math.hypot(dx, dy), speed = dist / Math.max(.008, (now - lastAt) / 1000);
+        const steps = Math.min(5, Math.max(1, Math.round(dist / .03)));
+        // a quick sweep makes a stronger wake than a slow drift
+        const power = Math.min(1, .25 + speed * .5) * ripple * .16;
+        for (let i = 1; i <= steps; i++) drop(lastPoint.x + (p.x - lastPoint.x) * i / steps, lastPoint.y + (p.y - lastPoint.y) * i / steps, .02, -power / Math.sqrt(steps));
+      }
+      lastPoint = p; lastAt = now;
+    };
+    const onDown = (event) => {
+      if (reduced() || !canvas.isConnected) return;
+      const { ripple, touch } = settings();
+      if (!touch) return;
+      const p = toUv(event);
+      if (p) drop(p.x, p.y, .05, -ripple * 1.5);
+    };
+    const onLeave = () => { lastPoint = null; };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerdown", onDown, { passive: true });
+    document.addEventListener("pointerleave", onLeave);
+    const cleanup = () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerdown", onDown); document.removeEventListener("pointerleave", onLeave); };
+
+    let phase = 0, swell = 0, last = performance.now(), frame = 0, skip = false, acc = 0, nextRain = 1.2, wasPulse = false, clock = 0;
+    const norm = (c) => c.map((v) => v / 255);
+    const draw = (now, calm) => {
+      const s = signals(now / 1000);
+      const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
+      clock += dt;
+      const { ripple, linger, rain } = settings();
+      swell += ((s.energy * .7 + s.pulse * .4 + s.drop * .8) - swell) * Math.min(1, dt * 2);
+      phase += dt * (.5 + swell * .5) * (.45 + s.k * .6);
+      const battery = document.body.dataset.performance === "battery";
+      const scale = battery ? .45 : .7;
+      const w = Math.max(2, Math.round(canvas.clientWidth * scale)), h = Math.max(2, Math.round(canvas.clientHeight * scale));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      sizeSim(w / h);
+
+      if (!calm) {
+        // rain, and a quiet ring when the music hits
+        if (rain && clock > nextRain) { drop(.08 + Math.random() * .84, .1 + Math.random() * .8, .03 + Math.random() * .02, -(.22 + Math.random() * .3) * ripple); nextRain = clock + 1.3 + Math.random() * 2.2; }
+        const pulsing = s.pulse > .55;
+        if (pulsing && !wasPulse) drop(.15 + Math.random() * .7, .2 + Math.random() * .6, .035, -(.1 + .35 * Math.min(1, swell)) * ripple * s.k);
+        wasPulse = pulsing;
+        acc = Math.min(3, acc + dt * 60);
+      } else acc = 0;
+      const steps = Math.floor(acc); acc -= steps;
+      const damp = .985 + linger * .0145;                     // how long ripples last
+      gl.useProgram(simProg); bindQuad(simProg);
+      gl.activeTexture(gl.TEXTURE1);
+      for (let i = 0; i < steps; i++) {
+        const from = states[cur], to = states[1 - cur];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, to.fbo);
+        gl.viewport(0, 0, simW, simH);
+        gl.bindTexture(gl.TEXTURE_2D, from.tex);
+        gl.uniform1i(SU.uS, 1); gl.uniform2f(SU.uTexel, 1 / simW, 1 / simH);
+        gl.uniform1f(SU.uDamp, damp); gl.uniform1f(SU.uSpeed, 1.7); gl.uniform1f(SU.uAspect, w / h);
+        const n = i === 0 ? queue.length / 4 : 0;
+        gl.uniform1i(SU.uN, n);
+        if (n) { const data = new Float32Array(32); data.set(queue.slice(0, 32)); gl.uniform4fv(SU.uDrops, data); }
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        cur = 1 - cur;
+      }
+      if (steps) queue.length = 0;
+      else if (queue.length > 24) queue.length = 24;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, w, h);
+      gl.useProgram(drawProg); bindQuad(drawProg);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, states[cur].tex);
+      gl.uniform1i(DU.uArt, 0); gl.uniform1i(DU.uS, 1); gl.uniform2f(DU.uTexel, 1 / simW, 1 / simH);
+      gl.uniform1f(DU.uHas, has); gl.uniform1f(DU.uTime, phase); gl.uniform1f(DU.uAspect, w / h);
+      gl.uniform1f(DU.uEnergy, Math.min(1.5, swell)); gl.uniform1f(DU.uPulse, Math.min(1, s.pulse));
+      gl.uniform1f(DU.uK, .25 + s.k * .9); gl.uniform1f(DU.uArtAspect, artAspect); gl.uniform1f(DU.uGain, 7);
+      gl.uniform3fv(DU.uGlow, norm(colour("--glow", "255,120,140"))); gl.uniform3fv(DU.uGlow2, norm(colour("--glow2", "120,160,255")));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+    const tick = (now) => {
+      if (!canvas.isConnected) { cleanup(); return; }
+      frame = requestAnimationFrame(tick);
+      if (document.hidden) { last = now; return; }
+      if (document.body.dataset.performance === "battery") { skip = !skip; if (skip) return; }
+      draw(now, false);
+    };
+    canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); cancelAnimationFrame(frame); cleanup(); });
+    window.__waterDebug = { drop, draw: (ms) => draw(ms, false), canvas };
+    if (reduced()) { cleanup(); requestAnimationFrame((now) => { phase = 3; draw(now, true); }); return true; }
+    frame = requestAnimationFrame(tick);
+    return true;
+  }
+
   // Calmer fallback: the cover, blurred and slowly turning in a few overlapping layers.
   function mountLiquidCanvas(wrap, url) {
     const canvas = document.createElement("canvas");
@@ -330,6 +559,7 @@ void main(){
     mount(wrap, kind, url) {
       if (kind === "warp") mountWarp(wrap);
       else if (kind === "liquid" || kind === "pearl") mountLiquid(wrap, url, kind);
+      else if (kind === "water") { if (!mountWater(wrap, url)) mountLiquidCanvas(wrap, url); }
     },
   };
 })();

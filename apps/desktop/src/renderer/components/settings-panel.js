@@ -108,10 +108,20 @@
     { type: "heading", label: "Background" },
     { key: "backdrop", label: "Show background", type: "toggle" },
     { key: "backdropStyle", label: "Style", type: "choice",
-      hint: "Canvas uses Spotify's looping visual when available. Liquid melt and Warp drive are live backgrounds that move with the music. Custom uses your own picture. Blackout removes every background light.",
-      options: [["blur", "Blurred"], ["album", "Album tour"], ["canvas", "Canvas"], ["liquid", "Liquid melt"], ["pearl", "Pearl gel"], ["warp", "Warp drive"], ["custom", "My picture"], ["black", "Blackout"]] },
+      hint: "Canvas uses Spotify's looping visual when available. Liquid melt, Pearl gel, Water and Warp drive are live backgrounds that move with the music. Water also reacts to your cursor. Custom uses your own picture. Blackout removes every background light.",
+      options: [["blur", "Blurred"], ["album", "Album tour"], ["canvas", "Canvas"], ["liquid", "Liquid melt"], ["pearl", "Pearl gel"], ["water", "Water"], ["warp", "Warp drive"], ["custom", "My picture"], ["black", "Blackout"]] },
     { key: "backdropLive", label: "Live background intensity", type: "range", min: 0, max: 100, step: 1, unit: "%",
       hint: "How strongly Liquid melt and Warp drive move and glow. Lower is calmer; the other background styles ignore it." },
+    { key: "waterTouch", label: "Water reacts to the cursor", type: "toggle",
+      hint: "Moving the cursor over Afterglow leaves a wake in the Water background and a click drops a stone. Only while the Afterglow window is in front. Turn off for a surface that only moves with the music." },
+    { key: "waterRain", label: "Water rain", type: "toggle",
+      hint: "Now and then a raindrop lands somewhere on the Water background, so it never sits perfectly still." },
+    { key: "waterRipple", label: "Water ripple strength", type: "range", min: 0, max: 100, step: 5, unit: "%",
+      hint: "How big the cursor wake, splashes and raindrops are." },
+    { key: "waterLinger", label: "Water ripple lifetime", type: "range", min: 0, max: 100, step: 5, unit: "%",
+      hint: "How long ripples keep travelling before they fade. Low is a thick, quiet pond; high lets waves cross the whole window and bounce back." },
+    { type: "button", label: "Reset water", hint: "Puts the four Water settings back to their defaults.",
+      button: "Reset water", action: () => window.tracker.setSettings({ waterTouch: true, waterRain: true, waterRipple: 60, waterLinger: 55 }) },
     { type: "button", label: "Custom lyrics background", hint: "Imports a private local copy of your picture and keeps it behind every song until you change it.",
       button: "Choose picture", action: () => chooseLyricsCustomBackground() },
     { type: "button", label: "Clear custom background", hint: "Returns Custom mode to the normal blurred artwork background.",
@@ -465,6 +475,10 @@
     backdrop.style.display = settings.backdrop ? "" : "none";
     root.style.setProperty("--bdop", backdropStyle === "black" ? "1" : String((settings.backdropOpacity == null ? 60 : settings.backdropOpacity) / 100));
     root.style.setProperty("--live-bd", String((settings.backdropLive == null ? 70 : settings.backdropLive) / 100));
+    root.style.setProperty("--water-ripple", String((settings.waterRipple == null ? 60 : settings.waterRipple) / 100));
+    root.style.setProperty("--water-linger", String((settings.waterLinger == null ? 55 : settings.waterLinger) / 100));
+    root.style.setProperty("--water-rain", settings.waterRain === false ? "0" : "1");
+    root.style.setProperty("--water-touch", settings.waterTouch === false ? "0" : "1");
     root.style.setProperty("--bg-dance", String((settings.backdropDance == null ? 60 : settings.backdropDance) / 100));
     const wantedBackdropKey = settings.backdropStyle + ":" + (settings.backdropTourFocus || "smart") + ":" + (settings.lyricsCustomBackground || "");
     if (settings.backdrop && backdropStyle === "black" && (!backdrop.children.length || backdropKey !== wantedBackdropKey)) setBackdrop("", lastBackdropTrackUri);

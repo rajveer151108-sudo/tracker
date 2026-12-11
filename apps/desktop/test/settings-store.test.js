@@ -266,6 +266,15 @@ test("live backgrounds persist and their intensity is clamped", () => {
   try {
     const store = createSettingsStore({ getPath: () => userData });
     assert.equal(store.load().backdropLive, 70);
+    assert.equal(store.get().waterTouch, true);
+    assert.equal(store.get().waterRain, true);
+    assert.equal(store.get().waterRipple, 60);
+    assert.equal(store.get().waterLinger, 55);
+    store.update({ backdropStyle: "water", waterRipple: 400, waterLinger: -3, waterTouch: false });
+    assert.equal(store.get().backdropStyle, "water");
+    assert.equal(store.get().waterRipple, 100);
+    assert.equal(store.get().waterLinger, 0);
+    assert.equal(store.get().waterTouch, false);
     for (const style of ["liquid", "warp"]) {
       store.update({ backdropStyle: style });
       assert.equal(store.get().backdropStyle, style);
