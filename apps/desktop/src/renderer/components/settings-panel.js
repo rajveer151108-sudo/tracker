@@ -31,6 +31,8 @@
       button: "Open Preview", action: () => { if (typeof openPreviewWindow === "function") openPreviewWindow(); } },
 
     { type: "heading", label: "Home" },
+    { key: "homeRealism", label: "Realistic Vinyl and CD players", type: "toggle",
+      hint: "The record and CD speed up and slow down like real motors, the tonearm swings on and creeps toward the label as the song plays, the light stays put on the spinning record, plus a wooden plinth, dust in the lamp light and a glowing time display on the CD player." },
     { key: "homeMode", label: "Home style", type: "choice",
       hint: "The same music library, rebuilt as three different listening spaces.",
       options: [["arcade", "Arcade"], ["vinyl", "Vinyl player"], ["cd", "CD player"]] },

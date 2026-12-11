@@ -113,6 +113,7 @@ const DEFAULTS = {
   lyricsDanceStyle: "auto",
   performanceMode: "balanced",
   homeMode: "arcade",
+  homeRealism: true,
 };
 
 const LIMITS = {

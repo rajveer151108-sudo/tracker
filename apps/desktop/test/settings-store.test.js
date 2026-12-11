@@ -286,6 +286,9 @@ test("live backgrounds persist and their intensity is clamped", () => {
     assert.equal(store.get().visualiserColours, "album");
     assert.equal(store.get().sceneryScene, "lake");
     assert.equal(store.get().sceneryLyricsSide, "left");
+    assert.equal(store.get().homeRealism, true);
+    store.update({ homeRealism: false });
+    assert.equal(store.get().homeRealism, false);
     store.update({ sceneryScene: "forest", sceneryLyricsSide: "middle", sceneryMusic: 900, sceneryCustomPicture: "afterglow-media://background/x.jpg" });
     assert.equal(store.get().sceneryScene, "forest");
     assert.equal(store.get().sceneryLyricsSide, "left");

@@ -1,0 +1,94 @@
+/* ---------------------------------------------------------------------
+   Realistic details for the Vinyl and CD Home players (home-real.js).
+   Everything here only applies while body.real-players is on.
+   --------------------------------------------------------------------- */
+
+/* ---- Vinyl: a walnut plinth, an aluminium platter, a lamp and dust in the light */
+body.real-players[data-home-mode="vinyl"] .homeCdDiscTarget {
+  background:
+    radial-gradient(120% 90% at 18% 8%, #ffd9a033, transparent 55%),
+    repeating-linear-gradient(94deg, #0000 0 3px, #00000012 3px 4px, #0000 4px 9px, #ffffff08 9px 10px),
+    repeating-linear-gradient(91deg, #0000 0 22px, #00000018 22px 26px, #0000 26px 61px),
+    linear-gradient(180deg, #6b4128, #4a2a19 55%, #3a2013);
+  border-color: #2b170c;
+  box-shadow:
+    inset 0 1px 0 #ffffff2a,
+    inset 0 -14px 26px #0000004d,
+    inset 0 0 0 4px #00000022,
+    0 14px 26px #0007;
+}
+body.real-players[data-home-mode="vinyl"] .homeCdDiscTarget:after { border-color: #ffffff14; }
+body.real-players[data-home-mode="vinyl"] .homeCdPlatter {
+  background: radial-gradient(circle, #1b1c1d 0 64%, #2a2c2e 66%), #151617;
+  box-shadow:
+    inset 0 0 0 5px #b9bcbf,
+    inset 0 0 0 6px #6c7074,
+    inset 0 0 0 8px #e5e7e8,
+    inset 0 0 0 10px #4c5054,
+    0 6px 0 #2a1709,
+    0 16px 28px #000a;
+}
+/* the strobe dots round the platter edge */
+body.real-players[data-home-mode="vinyl"] .homeCdPlatter:before {
+  background: repeating-conic-gradient(#f2f3f0cc 0 1.2deg, transparent 1.2deg 4deg);
+  mask: radial-gradient(circle, transparent 0 94%, #000 94.5% 97.5%, transparent 98%);
+}
+body.real-players[data-home-mode="vinyl"] #homeScreen:not(.cd-loading):not(.cd-seated) .homeCdDisc:not(.scratching) { animation: none !important; }
+body.real-players[data-home-mode="vinyl"] .homeCdDisc:after,
+body.real-players[data-home-mode="vinyl"] .homeCdDiscShine { display: none; }
+/* finer grooves, with a few wider gaps between tracks */
+body.real-players[data-home-mode="vinyl"] .homeCdDisc {
+  background:
+    radial-gradient(circle at 50% 50%, #e8dfce 0 4.6%, #141211 5% 12%, color-mix(in srgb, var(--cd-a) 74%, #4a1f23) 12.5% 20%, #0c0b0a 20.5% 23%, transparent 23.5%),
+    radial-gradient(circle, transparent 0 41%, #000 41.4% 42%, transparent 42.4% 58%, #000 58.4% 59%, transparent 59.4% 76%, #000 76.4% 77%, transparent 77.4%),
+    repeating-radial-gradient(circle, #0a0a09 0 1px, #1c1b19 1.5px 2px, #0c0b0a 2.5px 3px),
+    #0a0a09;
+  box-shadow: inset 0 0 0 1px #ffffff1c, inset 0 0 0 3px #000, inset 0 0 26px #000, 0 6px 14px #000b;
+}
+.realLabelRing { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+.realLabelRing text { font: 700 2.3px/1 ui-monospace, monospace; letter-spacing: .32px; fill: #ffffff7a; }
+/* the light on a record stays where the lamp is while the grooves turn under it */
+.realSheen { position: absolute; inset: 0; z-index: 4; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
+  background: conic-gradient(from 300deg, transparent 0 7%, #ffffff30 11%, #ffffff12 14%, transparent 18% 50%, #ffffff22 61%, #ffffff0c 64%, transparent 68%);
+  mask: radial-gradient(circle, transparent 0 23%, #000 24% 97%, transparent 98%); }
+.realLamp { position: absolute; inset: 0; z-index: 8; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(70% 60% at 12% 0%, #ffd8a02e, transparent 70%); mix-blend-mode: screen; }
+.realDust { position: absolute; inset: 0; z-index: 9; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.realDust i { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); border-radius: 50%; background: #fff3dc;
+  filter: blur(.4px); opacity: 0; animation: realMote var(--d) ease-in-out var(--delay) infinite; }
+@keyframes realMote { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: .55; } 70% { opacity: .35; } 100% { opacity: 0; transform: translate(14px, -26px); } }
+/* the tonearm swings with a little weight to it */
+body.real-players[data-home-mode="vinyl"] #homeScreen:not(.cd-loading):not(.cd-seated) .homeCdNeedle {
+  transform: rotate(var(--arm, 0deg));
+  transition: transform 1.25s cubic-bezier(.35, .05, .2, 1), filter .6s ease;
+}
+body.real-players[data-home-mode="vinyl"] .homeCdNeedle.realLifted { filter: drop-shadow(4px 7px 5px #0006); }
+
+/* ---- CD: a silver disc that throws a rainbow, and a glowing time display */
+body.real-players .homeStereoScene .homeStereoDisc {
+  animation: none !important;
+  background:
+    radial-gradient(circle, #f9ffff00 0 5%, #c9d3d8aa 5.5% 9%, #eef4f6 9.5% 13%, #9aa6ad 13.5% 14.5%, transparent 15%),
+    repeating-radial-gradient(circle, #ffffff00 0 1.2px, #ffffff14 1.6px 2px),
+    radial-gradient(circle, #e9eef1 0 60%, #cfd6db 92%, #b9c2c8 100%);
+  box-shadow: inset 0 0 0 2px #ffffffaa, inset 0 0 0 3px #8b979e, inset 0 0 18px #6c7c8866, 0 12px 25px #0009;
+  filter: blur(calc(var(--blur, 0) * .25px));
+}
+body.real-players .homeStereoScene .homeStereoDisc:after,
+body.real-players .homeStereoScene .homeStereoDisc i { display: none; }
+.realRainbow { position: absolute; inset: 0; z-index: 1; border-radius: 50%; pointer-events: none; mix-blend-mode: multiply;
+  background:
+    conic-gradient(from 210deg, transparent 0 4%, #ff6c8a 7%, #ffd25e 10%, #73f2b0 13%, #5ccfff 16%, #a07bff 19%, transparent 23% 50%,
+      #ff6c8a 54%, #ffd25e 57%, #73f2b0 60%, #5ccfff 63%, #a07bff 66%, transparent 70%);
+  mask: radial-gradient(circle, transparent 0 15%, #000 22% 96%, transparent 98%); opacity: .75; }
+.realVfd { margin-top: 10px; color: #7ef9e6; font: 700 11px/1 ui-monospace, "SF Mono", monospace; letter-spacing: .14em; white-space: nowrap;
+  text-shadow: 0 0 6px #4ff0d6aa, 0 0 14px #2fd8c066; opacity: .92; }
+body.real-players .homeStereoScene.is-paused .realVfd { animation: realBlink 1.2s steps(2, jump-none) infinite; }
+@keyframes realBlink { 50% { opacity: .35; } }
+/* speaker cones get a rubber surround */
+body.real-players .homeStereoWoofer { box-shadow: 0 0 0 4px #1a1d20, 0 0 0 6px #33383d, 0 0 0 7px #0c0e10, inset 0 0 18px #000c; }
+
+@media (prefers-reduced-motion: reduce) {
+  .realDust { display: none; }
+  body.real-players .homeStereoScene.is-paused .realVfd { animation: none; }
+}
