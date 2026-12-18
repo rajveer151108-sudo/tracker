@@ -287,14 +287,6 @@ test("live backgrounds persist and their intensity is clamped", () => {
     assert.equal(store.get().sceneryScene, "lake");
     assert.equal(store.get().sceneryLyricsSide, "left");
     assert.equal(store.get().homeRealism, true);
-    assert.equal(store.get().momentNeedleDrop, true);
-    assert.equal(store.get().momentCredits, true);
-    assert.equal(store.get().lateNightStart, 0);
-    assert.equal(store.get().lateNightEnd, 5);
-    store.update({ lateNightStart: 30, lateNightEnd: -2, momentNeedleSound: false });
-    assert.equal(store.get().lateNightStart, 23);
-    assert.equal(store.get().lateNightEnd, 0);
-    assert.equal(store.get().momentNeedleSound, false);
     store.update({ homeRealism: false });
     assert.equal(store.get().homeRealism, false);
     store.update({ sceneryScene: "forest", sceneryLyricsSide: "middle", sceneryMusic: 900, sceneryCustomPicture: "afterglow-media://background/x.jpg" });

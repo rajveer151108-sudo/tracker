@@ -114,12 +114,6 @@ const DEFAULTS = {
   performanceMode: "balanced",
   homeMode: "arcade",
   homeRealism: true,
-  momentNeedleDrop: true,
-  momentNeedleSound: true,
-  momentLateNight: true,
-  lateNightStart: 0,
-  lateNightEnd: 5,
-  momentCredits: true,
 };
 
 const LIMITS = {
@@ -133,8 +127,6 @@ const LIMITS = {
   waterLinger: [0, 100],
   glitchAmount: [0, 100],
   sceneryMusic: [0, 100],
-  lateNightStart: [0, 23],
-  lateNightEnd: [0, 23],
   haloSize: [6, 40],
   haloX: [0, 100],
   haloY: [0, 100],

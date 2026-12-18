@@ -141,18 +141,6 @@
     { key: "backdropDance", label: "Background dance", type: "range", min: 0, max: 100, step: 5, unit: "%",
       hint: "How much the background breathes with the beat. It always stays relative to your Opacity, so a dim background pulses gently instead of flashing. 0% keeps it still; needs Glow dance on." },
 
-    { type: "heading", label: "Little moments" },
-    { key: "momentNeedleDrop", label: "Needle drop", type: "toggle",
-      hint: "When you start music after a pause, the window dims for a moment and the song blooms in from the middle." },
-    { key: "momentNeedleSound", label: "Needle drop crackle", type: "toggle",
-      hint: "A quiet vinyl crackle and needle thump with the needle drop. Plays on your Mac's speakers, under the music." },
-    { key: "momentCredits", label: "Credits at the end of a song", type: "toggle",
-      hint: "After the last lyric, the title, artist and album roll up like film credits, then the next song's cover slides in." },
-    { key: "momentLateNight", label: "Late-night mode", type: "toggle",
-      hint: "Late at night the whole app turns warmer and a little dimmer, and the lamp on the Vinyl player glows brighter." },
-    { key: "lateNightStart", label: "Late night starts at", type: "range", min: 0, max: 23, step: 1, unit: ":00" },
-    { key: "lateNightEnd", label: "Late night ends at", type: "range", min: 0, max: 23, step: 1, unit: ":00" },
-
     { type: "heading", label: "Scenery mode" },
     { type: "button", label: "Scenery mode", hint: "A calm full-window scene with the Halo ring in the middle and a few lines of lyrics at the side. Press C to open or close it; ↑ and ↓ change the scene.",
       button: "Open Scenery", action: () => window.Scenery?.open() },
@@ -513,7 +501,6 @@
     root.style.setProperty("--water-linger", String((settings.waterLinger == null ? 55 : settings.waterLinger) / 100));
     root.style.setProperty("--water-rain", settings.waterRain === false ? "0" : "1");
     window.Scenery?.applySettings();
-    window.AfterglowMoments?.updateLateNight();
     root.style.setProperty("--vis-album", settings.visualiserColours === "album" ? "1" : "0");
     root.style.setProperty("--glitch-amount", String((settings.glitchAmount == null ? 60 : settings.glitchAmount) / 100));
     root.style.setProperty("--water-touch", settings.waterTouch === false ? "0" : "1");
