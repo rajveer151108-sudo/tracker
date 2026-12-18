@@ -64,31 +64,177 @@ body.real-players[data-home-mode="vinyl"] #homeScreen:not(.cd-loading):not(.cd-s
 }
 body.real-players[data-home-mode="vinyl"] .homeCdNeedle.realLifted { filter: drop-shadow(4px 7px 5px #0006); }
 
-/* ---- CD: a silver disc that throws a rainbow, and a glowing time display */
-body.real-players .homeStereoScene .homeStereoDisc {
-  animation: none !important;
+/* ---- CD: a top-loading hi-fi on a wooden shelf ---------------------------------- */
+body.real-players[data-home-mode="cd"] .homeStereoScene { --bass: 0; --spin: 0; padding-bottom: 26px; }
+.realBacklight { position: absolute; z-index: -1; left: 8%; right: 8%; top: 8%; bottom: 4%; pointer-events: none; filter: blur(60px);
+  background: radial-gradient(50% 60% at 50% 60%, color-mix(in srgb, var(--cd-a) 55%, transparent), transparent 70%),
+    radial-gradient(40% 40% at 20% 70%, color-mix(in srgb, var(--cd-b, var(--cd-a)) 40%, transparent), transparent 70%);
+  opacity: calc(.35 + var(--bass) * .35); }
+.realShelf { position: absolute; z-index: -1; left: -3%; right: -3%; bottom: 0; height: 30px; border-radius: 3px; pointer-events: none;
   background:
-    radial-gradient(circle, #f9ffff00 0 5%, #c9d3d8aa 5.5% 9%, #eef4f6 9.5% 13%, #9aa6ad 13.5% 14.5%, transparent 15%),
-    repeating-radial-gradient(circle, #ffffff00 0 1.2px, #ffffff14 1.6px 2px),
-    radial-gradient(circle, #e9eef1 0 60%, #cfd6db 92%, #b9c2c8 100%);
-  box-shadow: inset 0 0 0 2px #ffffffaa, inset 0 0 0 3px #8b979e, inset 0 0 18px #6c7c8866, 0 12px 25px #0009;
-  filter: blur(calc(var(--blur, 0) * .25px));
+    linear-gradient(180deg, #ffffff22, transparent 18%),
+    repeating-linear-gradient(92deg, #0000 0 5px, #00000018 5px 6px, #0000 6px 13px, #ffffff0a 13px 14px),
+    linear-gradient(180deg, #5b3a26, #3a2215 60%, #24150c);
+  box-shadow: 0 -2px 0 #00000055 inset, 0 22px 40px #000c, 0 -30px 50px -20px color-mix(in srgb, var(--cd-a) 35%, transparent); }
+
+/* speakers: walnut cabinets with the drivers on show */
+body.real-players[data-home-mode="cd"] .homeStereoSpeaker {
+  border: 0; border-radius: 6px; padding: 0;
+  background:
+    linear-gradient(90deg, #00000055, transparent 12% 88%, #00000055),
+    repeating-linear-gradient(91deg, #0000 0 4px, #0000001a 4px 5px, #0000 5px 17px, #ffffff08 17px 18px),
+    linear-gradient(180deg, #6a4029, #4b2b1a 60%, #3a2013);
+  box-shadow: inset 0 1px 0 #ffffff30, 0 30px 50px #000c, 0 2px 0 #1b0f07;
 }
-body.real-players .homeStereoScene .homeStereoDisc:after,
-body.real-players .homeStereoScene .homeStereoDisc i { display: none; }
-.realRainbow { position: absolute; inset: 0; z-index: 1; border-radius: 50%; pointer-events: none; mix-blend-mode: multiply;
+body.real-players[data-home-mode="cd"] .homeStereoSpeaker > b { color: #f3d2a8; opacity: .5; left: 16px; top: 12px; }
+body.real-players[data-home-mode="cd"] .homeStereoGrille {
+  inset: 9px 9px 9px 9px; border: 0; border-radius: 4px;
+  background: linear-gradient(180deg, #1a1c1f, #101113 70%, #0b0c0d);
+  box-shadow: inset 0 0 0 1px #000, inset 0 2px 10px #000c, 0 1px 0 #ffffff1f;
+}
+body.real-players[data-home-mode="cd"] .homeStereoGrille:before {
+  /* the bass port */
+  left: 50%; bottom: 3.2%; width: 46%; height: 18px; aspect-ratio: auto; border: 0; border-radius: 99px; opacity: 1;
+  background: radial-gradient(60% 90% at 50% 45%, #000, #0b0c0d 70%, #2b2e32 100%);
+  box-shadow: inset 0 2px 6px #000, 0 1px 0 #ffffff1a; transform: translateX(-50%);
+}
+body.real-players[data-home-mode="cd"] .homeStereoGrille:after { opacity: 0; }
+body.real-players[data-home-mode="cd"] .homeStereoTweeter {
+  top: 9%; width: 36%;
   background:
-    conic-gradient(from 210deg, transparent 0 4%, #ff6c8a 7%, #ffd25e 10%, #73f2b0 13%, #5ccfff 16%, #a07bff 19%, transparent 23% 50%,
-      #ff6c8a 54%, #ffd25e 57%, #73f2b0 60%, #5ccfff 63%, #a07bff 66%, transparent 70%);
-  mask: radial-gradient(circle, transparent 0 15%, #000 22% 96%, transparent 98%); opacity: .75; }
-.realVfd { margin-top: 10px; color: #7ef9e6; font: 700 11px/1 ui-monospace, "SF Mono", monospace; letter-spacing: .14em; white-space: nowrap;
-  text-shadow: 0 0 6px #4ff0d6aa, 0 0 14px #2fd8c066; opacity: .92; }
+    radial-gradient(circle at 42% 38%, #ffffff 0 4%, #d7dde2 8%, #8d969d 20%, #4a5157 30%, #1a1d20 33% 46%, #2b2f33 47% 58%,
+      #c9cfd4 60%, #7b848b 66%, #2a2e31 72%, #15171a 100%);
+  box-shadow: 0 0 0 2px #0a0b0c, 0 1px 0 3px #ffffff14, inset 0 0 6px #000;
+}
+body.real-players[data-home-mode="cd"] .homeStereoWoofer {
+  bottom: 14%; width: 82%; animation: none !important;
+  background:
+    radial-gradient(circle at 47% 44%, #cfd5da 0 6%, #6d757c 10%, #2a2e32 13.5%, transparent 14%),
+    repeating-radial-gradient(circle at 50% 50%, #ffffff00 0 6px, #ffffff0c 7px, #ffffff00 8px 12px),
+    radial-gradient(circle at 46% 42%, #3a3d41 0 20%, #232528 45%, #141517 62%, #2e3135 66%, #0d0e0f 70%, #3b3f43 76%, #1a1c1e 80%, #050506 84%, #2f3337 86%, #101112 100%);
+  box-shadow: 0 0 0 3px #0a0b0c, 0 0 0 5px #3a3f44, 0 0 0 6px #050607, inset 0 0 20px #000c,
+    0 0 calc(10px + var(--bass) * 40px) color-mix(in srgb, var(--cd-a) calc(var(--bass) * 60%), transparent);
+  transform: translateX(-50%) scale(calc(1 + var(--bass) * .05));
+  transition: transform .05s linear;
+}
+body.real-players[data-home-mode="cd"] .homeStereoWoofer:after {
+  /* four mounting screws round the driver */
+  content: ""; position: absolute; inset: -5%; border-radius: 50%; pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 1.6%, #c9ced2 0 1.4%, transparent 1.8%),
+    radial-gradient(circle at 50% 98.4%, #c9ced2 0 1.4%, transparent 1.8%),
+    radial-gradient(circle at 1.6% 50%, #c9ced2 0 1.4%, transparent 1.8%),
+    radial-gradient(circle at 98.4% 50%, #c9ced2 0 1.4%, transparent 1.8%);
+}
+body.real-players[data-home-mode="cd"] .homeStereoPulse {
+  bottom: 14%; width: 82%; animation: none !important; border-color: color-mix(in srgb, var(--cd-a) 70%, #fff);
+  opacity: calc(var(--bass) * .5); transform: translateX(-50%) scale(calc(1.02 + var(--bass) * .12));
+}
+
+/* the receiver: a brushed titanium faceplate with screws in the corners */
+body.real-players[data-home-mode="cd"] .homeStereoReceiver {
+  border: 0; border-radius: 8px; padding: 14px 16px 16px;
+  background:
+    repeating-linear-gradient(90deg, #ffffff00 0 1px, #ffffff07 1px 2px, #00000006 2px 3px),
+    linear-gradient(180deg, #5d666e, #3e464d 12%, #2c3338 55%, #22282c);
+  box-shadow: inset 0 1px 0 #ffffff4a, inset 0 -2px 0 #0006, inset 0 0 0 1px #ffffff12, 0 4px 0 #111518, 0 34px 60px #000d;
+}
+.realScrew { position: absolute; width: 9px; height: 9px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 40% 35%, #e9edf0, #8a9399 55%, #4a5157);
+  box-shadow: inset 0 0 0 1px #0005, 0 1px 0 #ffffff22; }
+.realScrew:after { content: ""; position: absolute; left: 20%; right: 20%; top: 45%; height: 1.5px; background: #3a4146; transform: rotate(35deg); }
+.realScrew.tl { left: 7px; top: 7px; } .realScrew.tr { right: 7px; top: 7px; } .realScrew.bl { left: 7px; bottom: 7px; } .realScrew.br { right: 7px; bottom: 7px; }
+body.real-players[data-home-mode="cd"] .homeStereoBrand { color: #dfe6ea; padding: 0 12px; }
+body.real-players[data-home-mode="cd"] .homeStereoBrand span { text-shadow: 0 1px 0 #0008; }
+
+/* the top-loading deck */
+.realDeck { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; margin: 2px 0 10px; padding: 8px 14px 8px 10px;
+  border-radius: 8px; background: linear-gradient(180deg, #1c2125, #14181b); box-shadow: inset 0 2px 6px #000c, inset 0 0 0 1px #0008, 0 1px 0 #ffffff1c; }
+.realWell { position: relative; width: clamp(100px, 9.5vw, 140px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, #0c0e10 0 62%, #1b1f22 70%, #090a0b 72%);
+  box-shadow: inset 0 3px 10px #000, 0 0 0 4px #2a3035, 0 0 0 5px #0c0e10, 0 1px 0 6px #ffffff12; }
+.realDisc { position: absolute; inset: 5%; border-radius: 50%; overflow: hidden;
+  background: conic-gradient(from 10deg, #e7ecef, #b8c4cc, #f2f5f7, #aab6bf, #e7ecef);
+  box-shadow: 0 0 0 1px #ffffff55, 0 4px 10px #000a; will-change: transform; }
+/* the album printed on the disc, leaving the clear hub and a thin silver rim */
+.realDiscFace { position: absolute; inset: 2.5%; border-radius: 50%; background: #20262b center/cover no-repeat;
+  -webkit-mask: radial-gradient(circle, transparent 0 21%, #000 21.5%); mask: radial-gradient(circle, transparent 0 21%, #000 21.5%);
+  filter: saturate(1.05) contrast(1.03); }
+.realDiscHub { position: absolute; inset: 29%; border-radius: 50%;
+  background: radial-gradient(circle, #0a0c0e 0 26%, #e8eef1 27% 30%, #c7d1d7aa 31% 56%, #f6f9fb 58% 62%, #9eabb3cc 64% 100%);
+  box-shadow: inset 0 0 0 1px #ffffff88; }
+.realDiscRim { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #f4f7f9cc, inset 0 0 0 3px #ffffff22; }
+.realDiscText { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.realDiscText text { font: 800 4.1px/1 ui-monospace, monospace; letter-spacing: .5px; fill: #ffffffd0; paint-order: stroke; stroke: #0009; stroke-width: .7px; }
+/* the light catching the disc stays still while it turns */
+.realRainbow { position: absolute; inset: 5%; border-radius: 50%; pointer-events: none; mix-blend-mode: screen; opacity: .8;
+  background: conic-gradient(from 222deg, transparent 0 3%, #ff5f8a55 5%, #ffd25e66 7%, #73f2b066 9%, #5ccfff66 11%, #a07bff55 13%, transparent 16% 52%,
+    #ff5f8a40 54%, #ffd25e4d 56%, #73f2b04d 58%, #5ccfff4d 60%, #a07bff40 62%, transparent 65%);
+  -webkit-mask: radial-gradient(circle, transparent 0 22%, #000 26%); mask: radial-gradient(circle, transparent 0 22%, #000 26%); }
+/* a smoked acrylic lid over the well */
+.realLid { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: linear-gradient(135deg, #ffffff2e, #ffffff08 32%, transparent 45% 70%, #ffffff10), radial-gradient(circle, #10141a1a, #0a0d1255);
+  box-shadow: inset 0 0 0 1px #ffffff1f, inset 0 -8px 18px #0006; }
+.realSpindleGlow { position: absolute; left: 50%; top: 50%; width: 9%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none;
+  background: radial-gradient(circle, #8af1ff, #3bc6e800 70%); opacity: calc(.25 + var(--spin) * .6); }
+.realDeckSide { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; min-width: 0; }
+.realCase { position: relative; width: clamp(80px, 8vw, 116px); aspect-ratio: 1; border-radius: 3px; overflow: hidden;
+  transform: perspective(500px) rotateY(-14deg) rotate(-1deg); transform-origin: left center;
+  background: #0c0f12; box-shadow: 0 0 0 1px #e6f6ff55, inset 6px 0 0 #ffffff14, 14px 16px 22px #000b; }
+.realCase img { position: absolute; inset: 3px 3px 3px 8px; width: calc(100% - 11px); height: calc(100% - 6px); object-fit: cover; border-radius: 1px; }
+.realCaseHinge { position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: linear-gradient(90deg, #ffffff30, #ffffff10 60%, #0005); }
+.realCaseShine { position: absolute; inset: 0; background: linear-gradient(118deg, #ffffff40, transparent 26% 66%, #ffffff18); mix-blend-mode: screen; }
+.realDeckTag { display: none; color: #cbd5db; font: 800 7px/1.5 ui-monospace, monospace; letter-spacing: .2em; opacity: .7; }
+.realDeckButtons { display: flex; align-items: center; gap: 8px; color: #aeb9c0; font: 800 6.5px/1 ui-monospace, monospace; letter-spacing: .16em; }
+.realLed { width: 6px; height: 6px; border-radius: 50%; background: #4a2020; box-shadow: inset 0 0 0 1px #0007; }
+.homeStereoScene.is-playing .realLed { background: #ff5b5b; box-shadow: 0 0 8px #ff4a4a, 0 0 2px #fff inset; }
+
+/* the display becomes a vacuum-fluorescent panel behind smoked glass, with a live spectrum */
+body.real-players[data-home-mode="cd"] .homeStereoDisplay {
+  min-height: 0; grid-template-columns: minmax(0, 1fr); padding: 12px 16px 44px; border: 0; border-radius: 6px;
+  background: radial-gradient(120% 90% at 50% 0%, #0d2a2c, #061416 60%, #030a0b);
+  box-shadow: inset 0 0 0 1px #000, inset 0 0 30px #000c, 0 1px 0 #ffffff20, inset 0 1px 0 #ffffff12;
+}
+body.real-players[data-home-mode="cd"] .homeStereoDisplay:after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(170deg, #ffffff14, transparent 30%), repeating-linear-gradient(180deg, transparent 0 2px, #00000026 2px 3px); }
+body.real-players[data-home-mode="cd"] .homeStereoMedia,
+body.real-players[data-home-mode="cd"] .homeStereoVisualizer { display: none; }
+body.real-players[data-home-mode="cd"] .homeStereoInfo span { color: #7ef9e6; text-shadow: 0 0 6px #4ff0d699; }
+body.real-players[data-home-mode="cd"] .homeStereoInfo strong { color: #b9fff3; text-shadow: 0 0 10px #4ff0d6aa, 0 0 2px #c8fff6; letter-spacing: -.02em; }
+body.real-players[data-home-mode="cd"] .homeStereoInfo small { color: #7fd8cc; text-shadow: 0 0 6px #2fd8c055; }
+.realSpectrum { position: absolute; left: 16px; right: 16px; bottom: 9px; height: 28px; display: flex; align-items: flex-end; gap: 3px; pointer-events: none; }
+.realSpectrum i { position: relative; flex: 1; height: 100%;
+  background: linear-gradient(0deg, #2fe0c8 0 60%, #ffd76a 75%, #ff6a6a 92%);
+  -webkit-mask: linear-gradient(0deg, #000 calc(var(--v, 0) * 100%), transparent 0), repeating-linear-gradient(0deg, #000 0 2px, transparent 2px 4px);
+  -webkit-mask-composite: source-in; mask: linear-gradient(0deg, #000 calc(var(--v, 0) * 100%), transparent 0), repeating-linear-gradient(0deg, #000 0 2px, transparent 2px 4px);
+  mask-composite: intersect; filter: drop-shadow(0 0 3px #3ff0d8aa); }
+.realSpectrum i:before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, #2fe0c81a 0 2px, transparent 2px 4px); }
+.realSpectrum b { position: absolute; left: 0; right: 0; bottom: calc(var(--pk, 0) * 100%); height: 2px; background: #c8fff4; box-shadow: 0 0 5px #7ff8e6; opacity: calc(var(--pk, 0) * 8); }
+.realVfd { margin-top: 8px; color: #7ef9e6; font: 700 11px/1 ui-monospace, "SF Mono", monospace; letter-spacing: .14em; white-space: nowrap;
+  text-shadow: 0 0 6px #4ff0d6aa, 0 0 14px #2fd8c066; }
 body.real-players .homeStereoScene.is-paused .realVfd { animation: realBlink 1.2s steps(2, jump-none) infinite; }
 @keyframes realBlink { 50% { opacity: .35; } }
-/* speaker cones get a rubber surround */
-body.real-players .homeStereoWoofer { box-shadow: 0 0 0 4px #1a1d20, 0 0 0 6px #33383d, 0 0 0 7px #0c0e10, inset 0 0 18px #000c; }
+
+/* hardware buttons */
+body.real-players[data-home-mode="cd"] .homeStereoControls button {
+  border: 0; border-radius: 6px; color: #d9e2e7;
+  background: linear-gradient(180deg, #4b545b, #2b3136 55%, #23282c);
+  box-shadow: inset 0 1px 0 #ffffff33, inset 0 -2px 0 #0006, 0 2px 0 #0c0f11, 0 4px 8px #0007;
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+body.real-players[data-home-mode="cd"] .homeStereoControls button:active { transform: translateY(2px); box-shadow: inset 0 1px 0 #ffffff22, 0 0 0 #0c0f11, 0 1px 3px #0007; }
+body.real-players[data-home-mode="cd"] .homeStereoControls button.primary {
+  color: #062126; background: linear-gradient(180deg, #a9fff2, #4fe0cc 60%, #2fc2b0);
+  box-shadow: inset 0 1px 0 #ffffffaa, inset 0 -2px 0 #0003, 0 2px 0 #0c0f11, 0 0 18px #3fe8d066;
+}
+body.real-players[data-home-mode="cd"] .homeStereoSeek,
+body.real-players[data-home-mode="cd"] .homeStereoQueueDisc { background: #15191c; border-color: #ffffff14; box-shadow: inset 0 1px 3px #000a; }
+body.real-players[data-home-mode="cd"] .homeStereoSlot { height: 16px; margin: 4px 6% 8px; }
+body.real-players[data-home-mode="cd"] .homeStereoSlot span { display: none; }
+body.real-players[data-home-mode="cd"] .homeStereoQueue { margin-top: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .realDust { display: none; }
   body.real-players .homeStereoScene.is-paused .realVfd { animation: none; }
+  body.real-players[data-home-mode="cd"] .homeStereoWoofer { transition: none; }
 }

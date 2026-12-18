@@ -104,35 +104,113 @@
         needle.style.setProperty("--arm", (on ? 1 + p * 15 : -15).toFixed(2) + "deg");
         needle.classList.toggle("realLifted", !on);
       }
-    } else {
-      const disc = document.querySelector(".homeStereoScene .homeStereoDisc");
-      if (disc) {
-        if (!disc.querySelector(".realRainbow")) {
-          const rainbow = document.createElement("div");
-          rainbow.className = "realRainbow";
-          disc.appendChild(rainbow);
-        }
-        const busy = screen?.classList.contains("stereo-loading") || screen?.classList.contains("stereo-seated");
-        step(spin.cd, dt, isPlaying && !still);
-        if (!busy) {
-          disc.style.transform = `rotate(${spin.cd.angle.toFixed(2)}deg)`;
-          disc.querySelector(".realRainbow").style.transform = `rotate(${(-spin.cd.angle).toFixed(2)}deg)`;
-          disc.style.setProperty("--blur", Math.min(1, spin.cd.speed / spin.cd.top).toFixed(2));
-        }
+    } else cdFrame(now, dt, isPlaying, t, duration, still);
+  }
+
+  // ---- CD: a top-loading hi-fi. The disc sits under a smoked lid with the album printed on it,
+  // the jewel case stands beside it, the display is a real VFD with a live spectrum, and the woofers move with the bass.
+  const BARS = 28;
+  const peaks = new Float32Array(BARS), levels = new Float32Array(BARS);
+  let bass = 0, idle = 0;
+  const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text != null) node.textContent = text; return node; };
+  function buildDeck(receiver) {
+    const art = receiver.querySelector(".homeStereoJewel img")?.src || "";
+    const title = receiver.querySelector(".homeStereoInfo strong")?.textContent || "";
+    const deck = el("div", "realDeck");
+    deck.setAttribute("aria-hidden", "true");
+    const well = el("div", "realWell");
+    const disc = el("div", "realDisc");
+    const face = el("div", "realDiscFace");
+    if (art) face.style.backgroundImage = `url("${art.replace(/"/g, "%22")}")`;
+    disc.append(face, el("i", "realDiscHub"), el("i", "realDiscRim"), labelText(title));
+    well.append(disc, el("i", "realRainbow"), el("i", "realLid"), el("i", "realSpindleGlow"));
+    const caseBox = el("div", "realCase");
+    const cover = el("img"); cover.alt = ""; if (art) cover.src = art;
+    caseBox.append(cover, el("i", "realCaseHinge"), el("i", "realCaseShine"));
+    const side = el("div", "realDeckSide");
+    side.append(caseBox, el("span", "realDeckTag", "1-BIT  •  DIGITAL  •  CD"));
+    const buttons = el("div", "realDeckButtons");
+    buttons.append(el("i", "realLed"), el("span", "", "OPEN / CLOSE"));
+    side.appendChild(buttons);
+    deck.append(well, side);
+    for (const corner of ["tl", "tr", "bl", "br"]) receiver.appendChild(el("i", "realScrew " + corner));
+    return deck;
+  }
+  function labelText(title) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("class", "realDiscText");
+    const id = "cdring" + Math.random().toString(36).slice(2, 8);
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("id", id); path.setAttribute("fill", "none");
+    path.setAttribute("d", "M50,50 m-40,0 a40,40 0 1,1 80,0 a40,40 0 1,1 -80,0");
+    const text = document.createElementNS(ns, "text");
+    const tp = document.createElementNS(ns, "textPath");
+    tp.setAttribute("href", "#" + id);
+    tp.textContent = `${String(title).toUpperCase().slice(0, 36)}   ·   COMPACT DISC DIGITAL AUDIO   ·   AFTERGLOW`;
+    text.appendChild(tp); svg.append(path, text);
+    return svg;
+  }
+  function cdFrame(now, dt, isPlaying, t, duration, still) {
+    const scene = document.querySelector(".homeStereoScene");
+    if (!scene) return;
+    const receiver = scene.querySelector(".homeStereoReceiver");
+    if (receiver && !receiver.querySelector(".realDeck")) {
+      receiver.querySelector(".homeStereoBrand")?.after(buildDeck(receiver));
+      scene.appendChild(el("div", "realShelf"));
+      scene.prepend(el("div", "realBacklight"));
+    }
+    const screen = $("homeScreen");
+    const busy = screen?.classList.contains("stereo-loading") || screen?.classList.contains("stereo-seated");
+    step(spin.cd, dt, isPlaying && !still);
+    const disc = scene.querySelector(".realDisc");
+    if (disc && !busy) disc.style.transform = `rotate(${spin.cd.angle.toFixed(2)}deg)`;
+    scene.style.setProperty("--spin", Math.min(1, spin.cd.speed / spin.cd.top).toFixed(2));
+
+    // live spectrum on the display, with peak dots that fall slowly
+    const info = scene.querySelector(".homeStereoInfo");
+    if (info) {
+      let vfd = info.querySelector(".realVfd");
+      if (!vfd) { vfd = el("div", "realVfd"); vfd.setAttribute("aria-hidden", "true"); info.appendChild(vfd); }
+      const text = `${isPlaying ? "▶" : "Ⅱ"}  01   ${mmss(t)}${duration ? "  −" + mmss(Math.max(0, duration - t)) : ""}`;
+      if (vfd.textContent !== text) vfd.textContent = text;
+    }
+    const display = scene.querySelector(".homeStereoDisplay");
+    let spec = display?.querySelector(".realSpectrum");
+    if (display && !spec) {
+      spec = el("div", "realSpectrum");
+      spec.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < BARS; i++) { const bar = el("i"); bar.appendChild(el("b")); spec.appendChild(bar); }
+      display.appendChild(spec);
+    }
+    const sp = window.AfterglowSpectrum;
+    const fresh = sp && sp.bands && (now - (sp.at || 0) < 600);
+    idle += dt;
+    let low = 0;
+    for (let i = 0; i < BARS; i++) {
+      let v;
+      if (fresh) {
+        // spread the 48 bands over the bars with more room for the lows, like a real analyser
+        const f = Math.pow(i / BARS, 1.35) * 46;
+        const a = Math.floor(f), w = f - a;
+        v = (sp.bands[a] || 0) * (1 - w) + (sp.bands[a + 1] || 0) * w;
+        v = Math.min(1, v * (1.05 + i / BARS * .6));
+      } else {
+        v = isPlaying && !still ? .25 + .2 * Math.sin(idle * 3 + i * .7) * Math.sin(idle * 1.3 + i * .23) + .12 * Math.sin(idle * 7 + i) : 0;
       }
-      const info = document.querySelector(".homeStereoScene .homeStereoInfo");
-      if (info) {
-        let vfd = info.querySelector(".realVfd");
-        if (!vfd) {
-          vfd = document.createElement("div");
-          vfd.className = "realVfd";
-          vfd.setAttribute("aria-hidden", "true");
-          info.appendChild(vfd);
-        }
-        const text = `${isPlaying ? "▶" : "Ⅱ"} 01  ${mmss(t)}`;
-        if (vfd.textContent !== text) vfd.textContent = text;
+      if (!isPlaying) v = 0;
+      levels[i] += (v - levels[i]) * Math.min(1, dt * (v > levels[i] ? 22 : 6));
+      peaks[i] = Math.max(levels[i], peaks[i] - dt * .45);
+      if (i < 5) low += levels[i] / 5;
+      if (spec) {
+        const bar = spec.children[i];
+        bar.style.setProperty("--v", levels[i].toFixed(3));
+        bar.style.setProperty("--pk", peaks[i].toFixed(3));
       }
     }
+    bass += (low - bass) * Math.min(1, dt * (low > bass ? 26 : 9));
+    scene.style.setProperty("--bass", still ? "0" : bass.toFixed(3));
   }
   requestAnimationFrame(frame);
 })();
