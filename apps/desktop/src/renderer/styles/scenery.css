@@ -1,0 +1,44 @@
+/* ---------------------------------------------------------------------
+   Scenery mode: a full-window scene, the Halo ring in the middle and a few
+   lines of lyrics resting at the side. Everything else steps out of the way.
+   --------------------------------------------------------------------- */
+#scenery { position: fixed; inset: 0; z-index: 60; background: #04050a; opacity: 0; transition: opacity .7s ease; overflow: hidden; cursor: none; }
+#scenery.open { opacity: 1; }
+#scenery.awake { cursor: default; }
+#scenery[hidden] { display: none; }
+.scnScene, .scnHalo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.scnScene { filter: saturate(1.05); transform: scale(1.01); }
+.scnDrag { position: absolute; left: 0; right: 0; top: 0; height: 38px; -webkit-app-region: drag; }
+
+/* lyrics */
+.scnLyrics { position: absolute; top: 0; bottom: 0; width: min(36vw, 520px); left: 6vw; display: grid; align-items: center; pointer-events: none; }
+#scenery[data-side="right"] .scnLyrics { left: auto; right: 6vw; text-align: right; }
+.scnBlock { grid-area: 1 / 1; display: flex; flex-direction: column; gap: .7em; font-size: clamp(18px, 2.3vw, 34px); line-height: 1.22; font-weight: 650; color: #fff;
+  text-shadow: 0 2px 22px rgba(0,0,0,.55), 0 0 2px rgba(0,0,0,.4); animation: scnIn 1.1s cubic-bezier(.22,.9,.24,1) both; text-wrap: balance; }
+.scnBlock.out { animation: scnOut .9s cubic-bezier(.4,0,.6,1) both; }
+.scnPrev, .scnNext { font-size: .62em; font-weight: 550; opacity: .4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.scnPrev { opacity: .28; }
+.scnCur .w { --p: 0; white-space: pre-wrap; color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(90deg, rgb(var(--glow, 255,120,140)) calc(var(--p) * 100% - 6%), #fff calc(var(--p) * 100% + 6%));
+  background-image: linear-gradient(90deg, color-mix(in srgb, rgb(var(--glow, 255,120,140)) 70%, #fff) calc(var(--p) * 100% - 6%), #fff calc(var(--p) * 100% + 6%)); }
+@keyframes scnIn { from { opacity: 0; transform: translateY(26px); filter: blur(6px); } }
+@keyframes scnOut { to { opacity: 0; transform: translateY(-30px); filter: blur(6px); } }
+
+/* the small controls that appear when the mouse moves */
+.scnBar { position: absolute; top: 14px; right: 16px; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 999px;
+  background: rgba(10,12,20,.38); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+  color: rgba(255,255,255,.86); font-size: 12.5px; opacity: 0; transform: translateY(-6px); transition: opacity .4s ease, transform .4s ease; -webkit-app-region: no-drag; }
+#scenery.awake .scnBar { opacity: 1; transform: none; }
+.scnBar button { width: 28px; height: 28px; border-radius: 50%; border: 0; background: transparent; color: inherit; font-size: 17px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.scnBar button:hover { background: rgba(255,255,255,.12); }
+.scnBar button:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offset: 1px; }
+.scnSceneName { min-width: 104px; text-align: center; letter-spacing: .01em; }
+.scnSong { position: absolute; left: 22px; bottom: 18px; font-size: 12px; color: rgba(255,255,255,.5); text-shadow: 0 1px 8px rgba(0,0,0,.5); max-width: 50vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity .5s; }
+#scenery[data-side="left"] .scnSong { left: auto; right: 22px; }
+body.scenery-open #headerActions { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  #scenery { transition: none; }
+  .scnBlock, .scnBlock.out { animation: none; }
+  .scnBlock.out { display: none; }
+}

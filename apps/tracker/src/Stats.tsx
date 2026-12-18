@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
-import { bucketPlays } from "./listening";
+import { bucketPlays, dayValue, grainForSpan, parseDay, rankPlays } from "./listening";
 import type { Bucket, Grain } from "./listening";
-import { fetchPlayTimes } from "./playTimes";
+import { fetchPlayRows, fetchPlayTimes } from "./playTimes";
 import { useTint } from "./useTint";
 
-type Range = "today" | "7d" | "30d" | "180d" | "360d" | "all";
+type Range = "today" | "7d" | "30d" | "180d" | "360d" | "all" | "custom";
 type Tab = "artists" | "albums" | "songs" | "order";
 
 interface Ranked { name: string; artist: string | null; image: string | null; n: number }
@@ -18,6 +18,7 @@ const RANGES: { id: Range; label: string }[] = [
   { id: "180d", label: "Last 180 days" },
   { id: "360d", label: "Last 360 days" },
   { id: "all", label: "All time" },
+  { id: "custom", label: "Custom dates" },
 ];
 
 const TABS: { id: Tab; label: string; fn?: string }[] = [
@@ -37,13 +38,13 @@ function sinceFor(r: Range): Date {
   return new Date(now.getTime() - days * DAY);
 }
 
-const GRAIN: Record<Range, Grain> = { today: "hour", "7d": "day", "30d": "day", "180d": "week", "360d": "week", all: "month" };
+const GRAIN: Record<Exclude<Range, "custom">, Grain> = { today: "hour", "7d": "day", "30d": "day", "180d": "week", "360d": "week", all: "month" };
 
-function ActivityBars({ buckets, range }: { buckets: Bucket[]; range: Range }) {
+function ActivityBars({ buckets, grain }: { buckets: Bucket[]; grain: Grain }) {
   if (buckets.length < 2) return null;
   const max = Math.max(1, ...buckets.map((b) => b.count));
   const peak = buckets.reduce((best, b) => (b.count > best.count ? b : best), buckets[0]);
-  const unit = range === "today" ? "hour" : range === "7d" || range === "30d" ? "day" : range === "all" ? "month" : "week";
+  const unit = grain;
   return (
     <figure className="activity" aria-label={`Plays per ${unit}`}>
       <div className="activity-bars" role="img" aria-label={`Plays per ${unit}. Busiest: ${peak.label}, ${peak.count} plays.`}>
@@ -75,11 +76,14 @@ function when(iso: string): string {
 export default function Stats() {
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [range, setRange] = useState<Range>("30d");
+  const [fromDay, setFromDay] = useState(() => dayValue(new Date(Date.now() - 29 * DAY)));
+  const [toDay, setToDay] = useState(() => dayValue(new Date()));
   const [tab, setTab] = useState<Tab>("artists");
   const [ranked, setRanked] = useState<Ranked[]>([]);
   const [recent, setRecent] = useState<Recent[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [buckets, setBuckets] = useState<Bucket[]>([]);
+  const [grain, setGrain] = useState<Grain>("day");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -92,21 +96,45 @@ export default function Stats() {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    const since = sinceFor(range).toISOString();
+    const custom = range === "custom";
+    const fromDate = custom ? parseDay(fromDay) : null;
+    const toDate = custom ? parseDay(toDay) : null;
+    if (custom && (!fromDate || !toDate || fromDate > toDate)) {
+      setLoading(false);
+      setError("Pick a start date that is on or before the end date.");
+      return;
+    }
+    const since = (custom ? fromDate! : sinceFor(range)).toISOString();
+    // The end date is inclusive: the range stops at midnight after it.
+    const until = custom ? new Date(toDate!.getFullYear(), toDate!.getMonth(), toDate!.getDate() + 1).toISOString() : undefined;
+    const spanDays = custom ? Math.round((toDate!.getTime() - fromDate!.getTime()) / DAY) + 1 : 0;
+    const chosenGrain: Grain = custom ? grainForSpan(spanDays) : GRAIN[range as Exclude<Range, "custom">];
+    setGrain(chosenGrain);
     const current = TABS.find((t) => t.id === tab)!;
-    fetchPlayTimes(since)
-      .then((times) => { if (!cancelled) setBuckets(bucketPlays(times, GRAIN[range], range === "all" ? new Date(times[times.length - 1] ?? Date.now()) : sinceFor(range))); })
+    fetchPlayTimes(since, until)
+      .then((times) => {
+        if (cancelled) return;
+        const start = range === "all" ? new Date(times[times.length - 1] ?? Date.now()) : custom ? fromDate! : sinceFor(range);
+        setBuckets(bucketPlays(times, chosenGrain, start, until ? new Date(new Date(until).getTime() - 1) : new Date()));
+      })
       .catch(() => { if (!cancelled) setBuckets([]); });
 
     (async () => {
       try {
-        const countQuery = supabase
+        let countQuery = supabase
           .from("plays")
           .select("id", { count: "exact", head: true })
           .eq("counted", true)
           .gte("played_at", since);
+        if (until) countQuery = countQuery.lt("played_at", until);
 
-        if (current.fn) {
+        if (current.fn && custom) {
+          const [c, rows] = await Promise.all([countQuery, fetchPlayRows(since, until!)]);
+          if (cancelled) return;
+          if (c.error) throw new Error(c.error.message);
+          setTotal(c.count ?? 0);
+          setRanked(rankPlays(rows, tab as "artists" | "albums" | "songs"));
+        } else if (current.fn) {
           const [c, r] = await Promise.all([countQuery, supabase.rpc(current.fn, { since, lim: 50 })]);
           if (cancelled) return;
           const err = c.error ?? r.error;
@@ -114,16 +142,13 @@ export default function Stats() {
           setTotal(c.count ?? 0);
           setRanked((r.data as Ranked[] | null) ?? []);
         } else {
-          const [c, r] = await Promise.all([
-            countQuery,
-            supabase
-              .from("plays")
-              .select("track_name, artist_names, album_image, played_at")
-              .eq("counted", true)
-              .gte("played_at", since)
-              .order("played_at", { ascending: false })
-              .limit(100),
-          ]);
+          let recentQuery = supabase
+            .from("plays")
+            .select("track_name, artist_names, album_image, played_at")
+            .eq("counted", true)
+            .gte("played_at", since);
+          if (until) recentQuery = recentQuery.lt("played_at", until);
+          const [c, r] = await Promise.all([countQuery, recentQuery.order("played_at", { ascending: false }).limit(100)]);
           if (cancelled) return;
           const err = c.error ?? r.error;
           if (err) throw new Error(err.message);
@@ -140,7 +165,7 @@ export default function Stats() {
     return () => {
       cancelled = true;
     };
-  }, [loggedIn, range, tab]);
+  }, [loggedIn, range, tab, fromDay, toDay]);
 
   useTint(ranked[0]?.image ?? null);
 
@@ -156,7 +181,8 @@ export default function Stats() {
   }
 
   const max = ranked[0]?.n ?? 1;
-  const activeRange = RANGES.find((item) => item.id === range)?.label ?? "Selected range";
+  const fmt = (v: string) => parseDay(v)?.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) ?? "?";
+  const activeRange = range === "custom" ? `${fmt(fromDay)} to ${fmt(toDay)}` : RANGES.find((item) => item.id === range)?.label ?? "Selected range";
   const activeTab = TABS.find((item) => item.id === tab)?.label ?? "Insights";
 
   return (
@@ -179,13 +205,21 @@ export default function Stats() {
         </div></div>
       </section>
 
+      {range === "custom" && (
+        <section className="date-range" aria-label="Custom date range">
+          <label>From<input className="field" type="date" value={fromDay} max={toDay || undefined} onChange={(e) => e.target.value && setFromDay(e.target.value)} /></label>
+          <label>To<input className="field" type="date" value={toDay} min={fromDay || undefined} max={dayValue(new Date())} onChange={(e) => e.target.value && setToDay(e.target.value)} /></label>
+          <p>Both days are included.</p>
+        </section>
+      )}
+
       <section className="stats-readout">
         <div><span>Plays</span><strong>{total === null ? "—" : total.toLocaleString()}</strong></div>
         <div><span>In this list</span><strong>{tab === "order" ? recent.length : ranked.length}</strong></div>
-        <div><span>Period</span><strong>{activeRange.replace("Last ", "")}</strong></div>
+        <div><span>Period</span><strong>{range === "custom" ? `${fmt(fromDay)} – ${fmt(toDay)}` : activeRange.replace("Last ", "")}</strong></div>
       </section>
 
-      <ActivityBars buckets={buckets} range={range} />
+      <ActivityBars buckets={buckets} grain={grain} />
 
       {loading && <div className="loading-signal"><i /><span>Loading…</span></div>}
       {error && <p className="error" role="alert">{error}</p>}

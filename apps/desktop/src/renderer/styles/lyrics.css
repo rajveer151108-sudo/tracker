@@ -381,7 +381,7 @@
 
   /* 02 — words become points on a lyric constellation. */
   #constellationMap { display: none; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; overflow: visible; }
-  #constellationMap polyline { fill: none; stroke: rgba(var(--glow),.52); stroke-width: 1.05; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px rgba(var(--glow),.38)); }
+  #constellationMap polyline { fill: none; stroke: rgba(var(--glow),.3); stroke-width: 1.05; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px rgba(var(--glow),.38)); }
   #constellationMap .constellation-star { fill: rgb(var(--glow)); opacity: .74; transform-box:fill-box;transform-origin:center;filter:drop-shadow(0 0 3px rgba(var(--glow),.62)); }
   #constellationMap .constellation-star.current { fill:#fff;opacity:1;animation:constellationPulse 1.15s ease-in-out infinite;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 7px rgba(var(--glow),.7)); }
   body[data-layout="constellation"] #constellationMap { display: block; }

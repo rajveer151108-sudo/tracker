@@ -10,6 +10,7 @@ const {
   safeStorage,
   systemPreferences,
   powerSaveBlocker,
+  Menu,
 } = require("electron");
 
 // Electron 45's Core Audio Tap path does not reliably connect loopback audio
@@ -30,6 +31,7 @@ const { createGlowManager } = require("./src/main/glow-manager");
 const { createPlaybackPowerGuard } = require("./src/main/playback-power");
 const { createVaultStore } = require("./src/main/vault-store");
 const { TRACKER_URL } = require("./src/shared/config");
+const { createEntityWindows } = require("./src/main/entity-windows");
 
 const rootDir = __dirname;
 const settingsStore = createSettingsStore(app);
@@ -54,6 +56,35 @@ const glow = createGlowManager({
   BrowserWindow,
   screen,
   getSettings: settingsStore.get,
+  rootDir,
+});
+// Floating windows are fed by Afterglow's own window, so it must not be throttled while they are showing
+// (otherwise the ring freezes whenever another app is in front).
+function syncEntities() {
+  entities.sync();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    const s = settingsStore.get();
+    mainWindow.webContents.setBackgroundThrottling(!(s.haloOutside || s.queueOutside || s.lyricsOutside));
+  }
+}
+function updateSettingsFromMain(patch) {
+  const { settings } = settingsStore.update(patch);
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("settings", settings);
+  if (typeof entities !== "undefined") syncEntities();
+}
+const entities = createEntityWindows({
+  BrowserWindow,
+  Menu,
+  screen,
+  openPanel: (which) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show(); mainWindow.focus();
+    mainWindow.webContents.send("open-panel", which);
+  },
+  getSettings: settingsStore.get,
+  updateSettings: updateSettingsFromMain,
+  getMainWindow: () => mainWindow,
   rootDir,
 });
 const trackerSync = createTrackerSync({ app, safeStorage, getWindow: () => mainWindow });
@@ -114,6 +145,7 @@ function createWindow(loadContent = true) {
   mainWindow.on("closed", playbackPower.dispose);
   mainWindow.webContents.on("render-process-gone", playbackPower.dispose);
   glow.setMainWindow(mainWindow);
+  mainWindow.on("closed", entities.destroy);
 }
 
 function registerIpc() {
@@ -209,6 +241,7 @@ function registerIpc() {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("settings", settings);
     if (settings.glowDisplays !== before.glowDisplays) glow.createOverlays();
     else glow.refresh();
+    syncEntities();
   });
 
   ipcMain.handle("settings-reset", () => {
@@ -216,9 +249,17 @@ function registerIpc() {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("settings", settings);
     if (settings.glowDisplays !== before.glowDisplays) glow.createOverlays();
     else glow.refresh();
+    syncEntities();
     return settings;
   });
 
+  ipcMain.on("entity-signal", (_event, payload) => { if (payload && typeof payload === "object") entities.signal(payload); });
+  ipcMain.on("entity-queue", (_event, payload) => { if (payload && typeof payload === "object") entities.queue(payload); });
+  ipcMain.on("entity-action", (_event, message) => entities.action(message));
+  ipcMain.on("entity-lyrics", (_event, payload) => { if (payload && typeof payload === "object") entities.lyrics(payload); });
+  ipcMain.on("entity-drag", (event, message) => entities.drag(event.sender, message));
+  ipcMain.on("entity-resize", (event, message) => entities.resize(event.sender, message));
+  ipcMain.on("entity-menu", (event) => entities.menu(event.sender));
   ipcMain.on("glow-update", (_event, patch) => glow.update(patch));
   ipcMain.on("glow-preview", (_event, patch) => glow.preview(patch));
   ipcMain.on("beat", (_event, value) => {
@@ -241,7 +282,13 @@ function registerIpc() {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
   });
   ipcMain.on("win-close", () => {
+    // Close the floating windows and glow overlays first so nothing is left to keep Afterglow open,
+    // then quit. If macOS still has not let go a moment later, exit for real.
+    entities.destroy();
+    glow.destroy();
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+    app.quit();
+    setTimeout(() => app.exit(0), 1500).unref();
   });
   ipcMain.on("tracker-open-external", () => shell.openExternal(TRACKER_URL));
 }
@@ -257,6 +304,7 @@ app.whenReady().then(() => {
   createWindow();
   glow.createOverlays();
   glow.watchDisplays();
+  syncEntities();
   mainWindow.webContents.once("did-finish-load", () => setTimeout(() => {
     spotifyLibrary.loadAuth();
     trackerSync.load();
@@ -265,4 +313,8 @@ app.whenReady().then(() => {
 });
 
 app.on("window-all-closed", () => app.quit());
-app.on("before-quit", playbackPower.dispose);
+app.on("before-quit", () => {
+  playbackPower.dispose();
+  entities.destroy();
+  glow.destroy();
+});

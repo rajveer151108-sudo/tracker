@@ -155,6 +155,28 @@
     return current + (target - current) * (1 - Math.exp(-dt / Math.max(0.01, tau)));
   }
 
+  // Live spectrum for the animated backgrounds: 48 log-spaced bands (45 Hz to 12 kHz),
+  // smoothed so bars rise fast and fall slowly. Consumers treat `at` older than ~400 ms as silence.
+  const SPECTRUM_BANDS = 48;
+  const spectrumState = { bands: new Float32Array(SPECTRUM_BANDS), at: 0 };
+  window.AfterglowSpectrum = spectrumState;
+  function updateSpectrum(binHz) {
+    const lo0 = Math.log(45), hi0 = Math.log(12000);
+    for (let b = 0; b < SPECTRUM_BANDS; b++) {
+      const from = Math.exp(lo0 + (hi0 - lo0) * (b / SPECTRUM_BANDS));
+      const to = Math.exp(lo0 + (hi0 - lo0) * ((b + 1) / SPECTRUM_BANDS));
+      const lo = Math.max(1, Math.floor(from / binHz));
+      const hi = Math.min(freq.length - 1, Math.max(lo, Math.ceil(to / binHz)));
+      let sum = 0;
+      for (let i = lo; i <= hi; i++) sum += freq[i];
+      const raw = sum / Math.max(1, (hi - lo + 1) * 255);
+      const level = Math.min(1, Math.pow(raw, 1.35) * (1.15 + (b / SPECTRUM_BANDS) * .9));
+      const old = spectrumState.bands[b];
+      spectrumState.bands[b] = old + (level - old) * (level > old ? .6 : .14);
+    }
+    spectrumState.at = performance.now();
+  }
+
   function bandLevel(fromHz, toHz, binHz) {
     const lo = Math.max(1, Math.floor(fromHz / binHz));
     const hi = Math.min(freq.length - 1, Math.max(lo, Math.ceil(toHz / binHz)));
@@ -318,6 +340,7 @@
     }
     analyser.getByteFrequencyData(freq);
     const binHz = audioCtx.sampleRate / analyser.fftSize;
+    updateSpectrum(binHz);
     const bass = bandLevel(38, 170, binHz);
     // The display can stay at 60 FPS without rerunning the expensive 2,048
     // sample voice/RMS pass at 60 FPS. Cached targets are interpolated by the
@@ -441,6 +464,8 @@
       audioProductionAgreement = structure.productionAgreement;
       audioTonality = structure.tonality;
       audioOnsetDensity = structure.onsetDensity;
+      // the song's feel, for the Visualiser background
+      spectrumState.bpm = audioBpm; spectrumState.tonality = audioTonality; spectrumState.density = audioOnsetDensity;
     }
     audioBassLevel = norm;
     audioFluxLevel = syllableTarget;

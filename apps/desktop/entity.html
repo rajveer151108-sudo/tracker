@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+<link rel="stylesheet" href="src/renderer/styles/entity.css" />
+<link rel="stylesheet" href="src/entity/entity.css" />
+</head>
+<body>
+  <canvas id="entityHalo" hidden></canvas>
+  <div id="entityQueue" hidden></div>
+  <div id="entityLyrics" hidden>
+    <div class="ly-bg"><img class="ly-art" alt="" /></div>
+    <div class="ly-text">
+      <div class="ly-prev"></div>
+      <div class="ly-cur"></div>
+      <div class="ly-next"></div>
+    </div>
+  </div>
+  <div id="grip" title="Drag to resize"></div>
+<script src="src/shared/lyric-fonts.js"></script>
+<script src="src/shared/highlight-colour.js"></script>
+<script src="src/shared/halo-draw.js"></script>
+<script src="src/shared/mini-queue-view.js"></script>
+<script src="src/entity/app.js"></script>
+</body>
+</html>

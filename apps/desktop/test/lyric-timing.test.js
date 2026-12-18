@@ -34,3 +34,17 @@ test("an explicitly ended lyric clears during a real vocal gap", () => {
   assert.equal(activeLyricIndex(gapped, 11.6), -1);
   assert.equal(activeLyricIndex(gapped, 14), 1);
 });
+
+test("display can hold the last sung line through gaps and the outro", () => {
+  const gapped = [
+    { t: 10, end: 11, text: "done" },
+    { t: 14, end: 15, text: "back" },
+  ];
+  const hold = { holdGaps: true };
+  assert.equal(activeLyricIndex(gapped, 11.6, 1.25, hold), 0);
+  assert.equal(activeLyricIndex(gapped, 13.9, 1.25, hold), 0);
+  assert.equal(activeLyricIndex(gapped, 14, 1.25, hold), 1);
+  assert.equal(activeLyricIndex(gapped, 60, 1.25, hold), 1);
+  assert.equal(activeLyricIndex(gapped, 5, 1.25, hold), -1);
+  assert.equal(activeLyricIndex(gapped, 11.6), -1);
+});

@@ -45,6 +45,18 @@
     return Object.fromEntries(Object.entries(extractPreset(patch)).filter(([key]) => !locked.has(key)));
   }
 
+  // Director scenes carry absolute backdrop opacities (38-72). Applied as-is they
+  // yank a dim backdrop bright on every drop, which reads as the light flicking
+  // on and off. Treat the scene's number as a mood and only nudge the user's own
+  // opacity toward it, never further than `range` points either way.
+  function softenBackdropOpacity(patch = {}, userOpacity, range = 8) {
+    if (!patch || !Number.isFinite(Number(patch.backdropOpacity))) return patch;
+    const own = Number.isFinite(Number(userOpacity)) ? Number(userOpacity) : 60;
+    const band = Number.isFinite(Number(range)) ? Math.max(0, Math.min(30, Number(range))) : 8;
+    const nudge = Math.max(-band, Math.min(band, (Number(patch.backdropOpacity) - 56) * .3));
+    return { ...patch, backdropOpacity: Math.round(Math.max(0, Math.min(100, own + nudge))) };
+  }
+
   function averageWordGap(lines = []) {
     const starts = [];
     for (const line of Array.isArray(lines) ? lines : []) {
@@ -663,7 +675,7 @@
   }
 
   return {
-    VISUAL_KEYS, DIRECTOR_LAYOUTS, DIRECTOR_GLOWS, extractPreset, changedVisualKeys, filterVisualPatch,
+    VISUAL_KEYS, DIRECTOR_LAYOUTS, DIRECTOR_GLOWS, extractPreset, changedVisualKeys, filterVisualPatch, softenBackdropOpacity,
     averageWordGap, lyricLineStats, lyricDirectorContext,
     directorScene, directorCadenceScene, directorCadenceDelay, directorDecision, directorSection,
     directorSectionTiming, directorCutAllowed, directorLayoutMinimumDwell, directorLayoutChangeAllowed, directorSceneMinimumDwell,

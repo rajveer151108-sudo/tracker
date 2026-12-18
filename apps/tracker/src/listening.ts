@@ -138,3 +138,41 @@ export function bucketPlays(playedAt: string[], grain: Grain, from: Date, now = 
   }
   return buckets;
 }
+
+export interface PlayRow { track_name: string; artist_names: string[]; album_name: string | null; album_image: string | null }
+export interface RankedItem { name: string; artist: string | null; image: string | null; n: number }
+
+/** Ranks plays into top artists, albums or songs in the browser (used for custom date ranges). */
+export function rankPlays(rows: PlayRow[], kind: "artists" | "albums" | "songs", limit = 50): RankedItem[] {
+  const map = new Map<string, RankedItem>();
+  const add = (key: string, name: string, artist: string | null, image: string | null) => {
+    const hit = map.get(key);
+    if (hit) { hit.n += 1; if (!hit.image && image) hit.image = image; }
+    else map.set(key, { name, artist, image, n: 1 });
+  };
+  for (const row of rows) {
+    const lead = row.artist_names?.[0] ?? null;
+    if (kind === "artists") for (const name of new Set(row.artist_names ?? [])) add(name, name, null, row.album_image);
+    else if (kind === "albums") { if (row.album_name) add(`${row.album_name}\u0000${lead}`, row.album_name, lead, row.album_image); }
+    else add(`${row.track_name}\u0000${lead}`, row.track_name, lead, row.album_image);
+  }
+  return [...map.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, limit);
+}
+
+/** Parses a yyyy-mm-dd value from a date input as local midnight. Returns null when it is not a real date. */
+export function parseDay(value: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 ? d : null;
+}
+
+export function dayValue(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Picks a bar size that keeps a custom range readable. */
+export function grainForSpan(days: number): Grain {
+  return days <= 2 ? "hour" : days <= 62 ? "day" : days <= 400 ? "week" : "month";
+}

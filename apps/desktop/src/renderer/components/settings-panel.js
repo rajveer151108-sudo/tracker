@@ -26,7 +26,13 @@
     ["prism", "Prism facets"], ["horizon", "Horizon beams"], ["eclipse", "Eclipse rings"], ["nebula", "Nebula corners"],
   ];
   const SETTINGS_UI = [
+    { type: "heading", label: "Preview" },
+    { type: "button", label: "Preview window", hint: "A live miniature of your screen. Try glows, backgrounds and lyric styles, then drag the lyric box, pick a corner for the mini queue and resize things with the handles.",
+      button: "Open Preview", action: () => { if (typeof openPreviewWindow === "function") openPreviewWindow(); } },
+
     { type: "heading", label: "Home" },
+    { key: "homeRealism", label: "Realistic Vinyl and CD players", type: "toggle",
+      hint: "The record and CD speed up and slow down like real motors, the tonearm swings on and creeps toward the label as the song plays, the light stays put on the spinning record, plus a wooden plinth, dust in the lamp light and a glowing time display on the CD player." },
     { key: "homeMode", label: "Home style", type: "choice",
       hint: "The same music library, rebuilt as three different listening spaces.",
       options: [["arcade", "Arcade"], ["vinyl", "Vinyl player"], ["cd", "CD player"]] },
@@ -62,6 +68,10 @@
     { key: "lyricsFont", label: "Font", type: "choice", options: [["sans", "Sans"], ["serif", "Serif"], ["round", "Rounded"]] },
     { key: "lyricsSize", label: "Lyric box", type: "range", min: 18, max: 160, step: 2, unit: "px",
       hint: "Sets the invisible lyric box. Short words grow to fill it; long words shrink automatically so they never spill out." },
+    { key: "lyricsOffsetX", label: "Lyric box left / right", type: "range", min: -40, max: 40, step: 1, unit: "%",
+      hint: "Slides the whole lyric box sideways. Drag it in Preview to place it by eye. 0 is centred." },
+    { key: "lyricsOffsetY", label: "Lyric box up / down", type: "range", min: -40, max: 40, step: 1, unit: "%",
+      hint: "Slides the whole lyric box up or down. 0 is the normal position." },
     { key: "lyricsBlur", label: "Blur lines that aren't playing", type: "toggle" },
     { key: "lyricsScrim", label: "Readability shade", type: "choice",
       hint: "Darkens the area behind the lyrics so they stay readable on bright artwork, album tours and Canvas videos.",
@@ -89,6 +99,8 @@
     { key: "directorGlowStyles", label: "Director glow styles", type: "multi",
       hint: "Director will only use the white glow animations. Your manual glow choice still works independently.",
       options: GLOW_STYLE_OPTIONS },
+    { key: "directorBackdropRange", label: "Director background shift", type: "range", min: 0, max: 30, step: 1, unit: "%",
+      hint: "How far Director may move your Background opacity up or down around the value you set. 8% is gentle; 0% means Director never touches it." },
     { type: "button", label: "Reset Director",
       hint: "Unlocks every visual control, clears queued scene changes and learned section evidence, then directs the current song again from a clean slate.",
       button: "Reset & unlock", action: () => resetDirectorMode() },
@@ -98,8 +110,25 @@
     { type: "heading", label: "Background" },
     { key: "backdrop", label: "Show background", type: "toggle" },
     { key: "backdropStyle", label: "Style", type: "choice",
-      hint: "Canvas uses Spotify's looping visual when available. Custom uses your own picture. Blackout removes every background light.",
-      options: [["blur", "Blurred"], ["album", "Album tour"], ["canvas", "Canvas"], ["custom", "My picture"], ["black", "Blackout"]] },
+      hint: "Canvas uses Spotify's looping visual when available. Liquid melt, Pearl gel, Water and Warp drive are live backgrounds that move with the music. Water also reacts to your cursor. Visualiser paints colours that follow the feel of the song; Glitch tears the cover apart on the hits. Custom uses your own picture. Blackout removes every background light.",
+      options: [["blur", "Blurred"], ["album", "Album tour"], ["canvas", "Canvas"], ["liquid", "Liquid melt"], ["pearl", "Pearl gel"], ["water", "Water"], ["visualiser", "Visualiser"], ["glitch", "Glitch"], ["warp", "Warp drive"], ["custom", "My picture"], ["black", "Blackout"]] },
+    { key: "backdropLive", label: "Live background intensity", type: "range", min: 0, max: 100, step: 1, unit: "%",
+      hint: "How strongly Liquid melt and Warp drive move and glow. Lower is calmer; the other background styles ignore it." },
+    { key: "waterTouch", label: "Water reacts to the cursor", type: "toggle",
+      hint: "Moving the cursor over Afterglow leaves a wake in the Water background and a click drops a stone. Only while the Afterglow window is in front. Turn off for a surface that only moves with the music." },
+    { key: "waterRain", label: "Water rain", type: "toggle",
+      hint: "Now and then a raindrop lands somewhere on the Water background, so it never sits perfectly still." },
+    { key: "waterRipple", label: "Water ripple strength", type: "range", min: 0, max: 100, step: 5, unit: "%",
+      hint: "How big the cursor wake, splashes and raindrops are." },
+    { key: "waterLinger", label: "Water ripple lifetime", type: "range", min: 0, max: 100, step: 5, unit: "%",
+      hint: "How long ripples keep travelling before they fade. Low is a thick, quiet pond; high lets waves cross the whole window and bounce back." },
+    { key: "visualiserColours", label: "Visualiser colours", type: "choice",
+      hint: "Follow the song: slow, dark songs sink into deep blues and violets, bright, fast ones burst into warm and vivid colours. Album colours keeps the same movement but paints it with the cover's colours.",
+      options: [["mood", "Follow the song"], ["album", "Album colours"]] },
+    { key: "glitchAmount", label: "Glitch strength", type: "range", min: 0, max: 100, step: 5, unit: "%",
+      hint: "How hard the Glitch background tears and splits the cover on each hit. 0% leaves just the scanlines." },
+    { type: "button", label: "Reset water", hint: "Puts the four Water settings back to their defaults.",
+      button: "Reset water", action: () => window.tracker.setSettings({ waterTouch: true, waterRain: true, waterRipple: 60, waterLinger: 55 }) },
     { type: "button", label: "Custom lyrics background", hint: "Imports a private local copy of your picture and keeps it behind every song until you change it.",
       button: "Choose picture", action: () => chooseLyricsCustomBackground() },
     { type: "button", label: "Clear custom background", hint: "Returns Custom mode to the normal blurred artwork background.",
@@ -109,6 +138,63 @@
       options: [["smart", "Smart artwork"], ["center", "Center stage"], ["corners", "Classic corners"]] },
     { key: "backdropTourZoom", label: "Tour zoom", type: "range", min: 20, max: 140, step: 10, unit: "%" },
     { key: "backdropOpacity", label: "Opacity", type: "range", min: 0, max: 100, step: 5, unit: "%" },
+    { key: "backdropDance", label: "Background dance", type: "range", min: 0, max: 100, step: 5, unit: "%",
+      hint: "How much the background breathes with the beat. It always stays relative to your Opacity, so a dim background pulses gently instead of flashing. 0% keeps it still; needs Glow dance on." },
+
+    { type: "heading", label: "Scenery mode" },
+    { type: "button", label: "Scenery mode", hint: "A calm full-window scene with the Halo ring in the middle and a few lines of lyrics at the side. Press C to open or close it; ↑ and ↓ change the scene.",
+      button: "Open Scenery", action: () => window.Scenery?.open() },
+    { key: "sceneryScene", label: "Scene", type: "choice",
+      options: [["lake", "Night lake"], ["rain", "Rainy window"], ["clouds", "Drifting clouds"], ["forest", "Misty forest"], ["custom", "Your picture"]] },
+    { type: "button", label: "Your own scenery picture", hint: "Imports a private copy of a photo to use as the scene. It stays until you clear it, even after Reset.",
+      button: "Choose picture", action: () => window.Scenery?.choosePicture() },
+    { type: "button", label: "Clear scenery picture", button: "Clear picture", action: () => window.Scenery?.clearPicture() },
+    { key: "sceneryLyrics", label: "Show lyrics", type: "toggle" },
+    { key: "sceneryLyricsSide", label: "Lyrics side", type: "choice", options: [["left", "Left"], ["right", "Right"]] },
+    { key: "sceneryHalo", label: "Show the Halo ring", type: "toggle", hint: "Uses the shape, intensity and cover settings of the Halo ring." },
+    { key: "sceneryAlbumTint", label: "Tint scenes with the album colours", type: "toggle" },
+    { key: "sceneryMusic", label: "How much the scene reacts to the music", type: "range", min: 0, max: 100, step: 5, unit: "%",
+      hint: "Ripples on the lake, fireflies, light through the clouds. 0% keeps the scene completely still apart from its own slow drift." },
+
+    { type: "heading", label: "Halo ring (outside Afterglow)" },
+    { key: "haloOutside", label: "Show Halo ring above other apps", type: "toggle",
+      hint: "A ring of live audio bars around a spinning cover, floating over your desktop. Drag it anywhere, right-click it for settings or to close it, and drag its corner to resize." },
+    { key: "haloShape", label: "Shape", type: "choice", options: [["circle", "Circle"], ["squircle", "Rounded square"], ["hexagon", "Hexagon"], ["diamond", "Diamond"], ["flower", "Flower"]] },
+    { key: "haloIntensity", label: "Intensity", type: "range", min: 0, max: 100, step: 1, unit: "%",
+      hint: "How tall the bars get and how bright the ring glows." },
+    { key: "haloCover", label: "Show the album cover inside", type: "toggle" },
+    { key: "haloOutsideSize", label: "Window size", type: "range", min: 200, max: 700, step: 10, unit: "px" },
+
+    { type: "heading", label: "Mini queue" },
+    { key: "queueEnabled", label: "Show mini queue in Afterglow", type: "toggle",
+      hint: "A spinning disc with your next songs around it. Press a song to play it. The queue stays exactly as it is; only the marker moves." },
+    { key: "queueStyle", label: "Style", type: "choice", options: [["rays", "Rays"], ["circles", "Cover circles"]],
+      hint: "Rays writes each song name along a line fanning out from the disc. Cover circles sets each song as a round cover with its name beside it." },
+    { key: "queueSize", label: "Size", type: "range", min: 60, max: 160, step: 5, unit: "%" },
+    { key: "queueCorner", label: "Corner", type: "choice", options: [["top-left", "Top left"], ["top-right", "Top right"], ["bottom-left", "Bottom left"], ["bottom-right", "Bottom right"]],
+      hint: "Which corner of Afterglow the queue sits in. The floating queue uses the same side." },
+    { key: "queueOutside", label: "Also float outside Afterglow", type: "toggle",
+      hint: "Shows the mini queue in its own window above your other apps. Drag it anywhere on screen." },
+    { key: "queueOutsideSize", label: "Outside window size", type: "range", min: 200, max: 560, step: 10, unit: "px" },
+    { key: "queueOutsideSide", label: "Outside window side", type: "choice", options: [["auto", "Automatic"], ["left", "Point right"], ["right", "Point left"]],
+      hint: "Automatic turns the songs all the way round the disc as you drag the window, so they always point at the middle of the screen. The other choices keep them pointing one way." },
+
+    { type: "heading", label: "Floating lyrics" },
+    { key: "lyricsOutside", label: "Show lyrics outside Afterglow", type: "toggle",
+      hint: "A lyrics box in its own window above your other apps. Drag it anywhere, right-click it for settings or to close it, and drag its bottom-right corner to resize." },
+    { key: "lyricsOutsideBg", label: "Background", type: "choice", options: [["transparent", "Transparent (just lyrics)"], ["solid", "Solid colour"], ["frosted", "Frosted glass"], ["album", "Album art"], ["aurora", "Aurora glow"]] },
+    { key: "lyricsOutsideBgOpacity", label: "Background strength", type: "range", min: 0, max: 100, step: 5, unit: "%" },
+    { key: "lyricsOutsideFamily", label: "Font", type: "choice", fontPreview: true, options: window.LyricFonts ? window.LyricFonts.options() : [["follow", "Same as Afterglow"]],
+      hint: "Fonts that come with your Mac. Same as Afterglow uses the font chosen under Lyrics." },
+    { key: "lyricsOutsideFont", label: "Text size", type: "range", min: 16, max: 110, step: 2, unit: "px" },
+    { key: "lyricsOutsideWidth", label: "Window width", type: "range", min: 320, max: 1600, step: 20, unit: "px" },
+    { key: "lyricsOutsideHeight", label: "Window height", type: "range", min: 100, max: 700, step: 10, unit: "px" },
+    { key: "lyricsOutsideAlign", label: "Text alignment", type: "choice", options: [["center", "Centre"], ["left", "Left"]] },
+    { key: "lyricsOutsideTextColor", label: "Text colour", type: "color" },
+    { key: "lyricsOutsideAccentAuto", label: "Highlight from the album colours", type: "toggle",
+      hint: "Sung words use the album's main colour. If that is too close to your text colour they use the second colour, and if both are too close, a contrasting one." },
+    { key: "lyricsOutsideAccentColor", label: "Highlight colour (when the album colours are off)", type: "color" },
+    { key: "lyricsOutsideBgColor", label: "Background colour", type: "color" },
 
     { type: "heading", label: "Screen glow" },
     { key: "glow", label: "Screen glow", hint: "Lights the edges of your screen", type: "toggle" },
@@ -255,6 +341,10 @@
         const seg = document.createElement("div"); seg.className = "seg";
         const btns = def.options.map(([val, text]) => {
           const b = document.createElement("button"); b.textContent = text;
+          if (def.fontPreview && val !== "follow" && window.LyricFonts) {
+            const f = window.LyricFonts.byKey(val);
+            if (f) { b.style.fontFamily = f.css; b.style.fontWeight = String(f.weight === 400 ? 400 : 600); b.style.fontStyle = f.style || "normal"; b.style.fontSize = "13px"; }
+          }
           b.addEventListener("click", () => {
             if (typeof markVisualControlManual === "function") markVisualControlManual(def.key);
             window.tracker.setSettings({ [def.key]: val });
@@ -383,10 +473,10 @@
         if (transition !== lyricsLayoutTransition) return;
         document.body.classList.remove("lyrics-layout-switching");
         document.body.classList.add("lyrics-layout-entering");
-        if (typeof clearLyricTransitionFrame === "function") clearLyricTransitionFrame();
+        if (typeof clearLyricTransitionFrame === "function") clearLyricTransitionFrame(420);
         setTimeout(() => {
           if (transition === lyricsLayoutTransition) document.body.classList.remove("lyrics-layout-entering");
-        }, 820);
+        }, 480);
       });
     }
     activeIdx = -2;                   // re-measure and re-centre the current line after a layout change
@@ -406,6 +496,15 @@
     document.body.dataset.backdropStyle = settings.backdrop ? backdropStyle : "off";
     backdrop.style.display = settings.backdrop ? "" : "none";
     root.style.setProperty("--bdop", backdropStyle === "black" ? "1" : String((settings.backdropOpacity == null ? 60 : settings.backdropOpacity) / 100));
+    root.style.setProperty("--live-bd", String((settings.backdropLive == null ? 70 : settings.backdropLive) / 100));
+    root.style.setProperty("--water-ripple", String((settings.waterRipple == null ? 60 : settings.waterRipple) / 100));
+    root.style.setProperty("--water-linger", String((settings.waterLinger == null ? 55 : settings.waterLinger) / 100));
+    root.style.setProperty("--water-rain", settings.waterRain === false ? "0" : "1");
+    window.Scenery?.applySettings();
+    root.style.setProperty("--vis-album", settings.visualiserColours === "album" ? "1" : "0");
+    root.style.setProperty("--glitch-amount", String((settings.glitchAmount == null ? 60 : settings.glitchAmount) / 100));
+    root.style.setProperty("--water-touch", settings.waterTouch === false ? "0" : "1");
+    root.style.setProperty("--bg-dance", String((settings.backdropDance == null ? 60 : settings.backdropDance) / 100));
     const wantedBackdropKey = settings.backdropStyle + ":" + (settings.backdropTourFocus || "smart") + ":" + (settings.lyricsCustomBackground || "");
     if (settings.backdrop && backdropStyle === "black" && (!backdrop.children.length || backdropKey !== wantedBackdropKey)) setBackdrop("", lastBackdropTrackUri);
     else if (settings.backdrop && backdropStyle === "custom" && (!backdrop.children.length || backdropKey !== wantedBackdropKey)) setBackdrop(settings.lyricsCustomBackground || lastArtwork || "", lastBackdropTrackUri);
@@ -420,6 +519,8 @@
     if (backdropZoomChanged && settings.backdropStyle === "album" && typeof refreshAlbumTours === "function") refreshAlbumTours();
 
     if (typeof onVisualAutomationSettingsApplied === "function") onVisualAutomationSettingsApplied();
+    if (typeof onEntitySettingsApplied === "function") onEntitySettingsApplied();
+    if (typeof onPreviewSettingsApplied === "function") onPreviewSettingsApplied();
 
     if (settings.beat && !beatOn && !beatStarting) startBeat();
     if (!settings.beat && beatOn) stopBeat("Off");

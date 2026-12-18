@@ -260,3 +260,132 @@ test("new readability and transition settings only accept known values", () => {
     fs.rmSync(userData, { recursive: true, force: true });
   }
 });
+
+test("live backgrounds persist and their intensity is clamped", () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-settings-"));
+  try {
+    const store = createSettingsStore({ getPath: () => userData });
+    assert.equal(store.load().backdropLive, 70);
+    assert.equal(store.get().waterTouch, true);
+    assert.equal(store.get().waterRain, true);
+    assert.equal(store.get().waterRipple, 60);
+    assert.equal(store.get().waterLinger, 55);
+    store.update({ backdropStyle: "water", waterRipple: 400, waterLinger: -3, waterTouch: false });
+    assert.equal(store.get().backdropStyle, "water");
+    assert.equal(store.get().waterRipple, 100);
+    assert.equal(store.get().waterLinger, 0);
+    assert.equal(store.get().waterTouch, false);
+    assert.equal(store.get().visualiserColours, "mood");
+    assert.equal(store.get().glitchAmount, 60);
+    store.update({ backdropStyle: "visualiser", visualiserColours: "rainbow", glitchAmount: 250 });
+    assert.equal(store.get().backdropStyle, "visualiser");
+    assert.equal(store.get().visualiserColours, "mood");
+    assert.equal(store.get().glitchAmount, 100);
+    store.update({ backdropStyle: "glitch", visualiserColours: "album" });
+    assert.equal(store.get().backdropStyle, "glitch");
+    assert.equal(store.get().visualiserColours, "album");
+    assert.equal(store.get().sceneryScene, "lake");
+    assert.equal(store.get().sceneryLyricsSide, "left");
+    assert.equal(store.get().homeRealism, true);
+    store.update({ homeRealism: false });
+    assert.equal(store.get().homeRealism, false);
+    store.update({ sceneryScene: "forest", sceneryLyricsSide: "middle", sceneryMusic: 900, sceneryCustomPicture: "afterglow-media://background/x.jpg" });
+    assert.equal(store.get().sceneryScene, "forest");
+    assert.equal(store.get().sceneryLyricsSide, "left");
+    assert.equal(store.get().sceneryMusic, 100);
+    store.reset();
+    assert.equal(store.get().sceneryScene, "lake");
+    assert.equal(store.get().sceneryCustomPicture, "afterglow-media://background/x.jpg");
+    for (const style of ["liquid", "warp"]) {
+      store.update({ backdropStyle: style });
+      assert.equal(store.get().backdropStyle, style);
+    }
+    store.update({ backdropLive: 400 });
+    assert.equal(store.get().backdropLive, 100);
+    store.update({ backdropLive: -5 });
+    assert.equal(store.get().backdropLive, 0);
+    assert.equal(createSettingsStore({ getPath: () => userData }).load().backdropStyle, "warp");
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});
+
+test("Halo ring and mini queue are their own entities with clamped positions", () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-settings-"));
+  try {
+    const store = createSettingsStore({ getPath: () => userData });
+    const defaults = store.load();
+    assert.equal(defaults.haloEnabled, false);
+    assert.equal(defaults.queueEnabled, false);
+    store.update({ haloEnabled: true, haloShape: "hexagon", haloX: 140, haloSize: 2, queueEnabled: true, queueOutside: true, lyricsOffsetY: -90 });
+    const next = store.get();
+    assert.equal(next.haloShape, "hexagon");
+    assert.equal(next.haloX, 100);
+    assert.equal(next.haloSize, 6);
+    assert.equal(next.queueOutside, true);
+    assert.equal(next.lyricsOffsetY, -40);
+    store.update({ haloShape: "triangle" });
+    assert.equal(store.get().haloShape, "hexagon");
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});
+
+test("a saved Halo ring background style migrates to the Halo ring entity", () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-settings-"));
+  try {
+    fs.writeFileSync(path.join(userData, "settings.json"), JSON.stringify({ backdropStyle: "halo" }));
+    const settings = createSettingsStore({ getPath: () => userData }).load();
+    assert.equal(settings.backdropStyle, "blur");
+    assert.equal(settings.haloEnabled, true);
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});
+
+test("floating lyrics settings validate colours, size and background", () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-settings-"));
+  try {
+    const store = createSettingsStore({ getPath: () => userData });
+    assert.equal(store.load().lyricsOutside, false);
+    store.update({ lyricsOutside: true, lyricsOutsideBg: "frosted", lyricsOutsideTextColor: "#112233", lyricsOutsideWidth: 99999, lyricsOutsideAccentColor: "red" });
+    const next = store.get();
+    assert.equal(next.lyricsOutsideBg, "frosted");
+    assert.equal(next.lyricsOutsideTextColor, "#112233");
+    assert.equal(next.lyricsOutsideWidth, 1600);
+    assert.equal(next.lyricsOutsideAccentColor, "#ff7a90");
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});
+
+test("mini queue corner and the Pearl gel backdrop validate", () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "afterglow-settings-"));
+  try {
+    const store = createSettingsStore({ getPath: () => userData });
+    store.load();
+    store.update({ queueCorner: "top-left", backdropStyle: "pearl" });
+    assert.equal(store.get().queueCorner, "top-left");
+    assert.equal(store.get().backdropStyle, "pearl");
+    assert.equal(store.get().lyricsOutsideAccentAuto, true);
+    store.update({ lyricsOutsideAccentAuto: false });
+    assert.equal(store.get().lyricsOutsideAccentAuto, false);
+    store.update({ lyricsOutsideFamily: "futura" });
+    assert.equal(store.get().lyricsOutsideFamily, "futura");
+    store.update({ lyricsOutsideFamily: "comic-sans-9000" });
+    assert.equal(store.get().lyricsOutsideFamily, "futura");
+    store.update({ queueStyle: "circles" });
+    assert.equal(store.get().queueStyle, "circles");
+    store.update({ queueOutsideSide: "right" });
+    assert.equal(store.get().queueOutsideSide, "right");
+    store.update({ queueOutsideSide: "up" });
+    assert.equal(store.get().queueOutsideSide, "right");
+    store.update({ queueStyle: "sparkles" });
+    assert.equal(store.get().queueStyle, "circles");
+    store.update({ queueCorner: "middle", backdropStyle: "nonsense" });
+    assert.equal(store.get().queueCorner, "top-left");
+    assert.equal(store.get().backdropStyle, "pearl");
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});

@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const LyricFonts = require("../shared/lyric-fonts");
 
 const LYRIC_LAYOUTS = Object.freeze([
   "scroll", "stack", "wordstack", "flash", "wordstream", "kinetic", "morphstack",
@@ -32,6 +33,7 @@ const DEFAULTS = {
   cinematicTransitions: true,
   trackTransitionStyle: "bloom",
   directorMode: false,
+  directorBackdropRange: 8,
   directorLyricsLayouts: [...LYRIC_LAYOUTS],
   directorGlowStyles: [...GLOW_STYLES],
   automationNotifications: true,
@@ -41,6 +43,58 @@ const DEFAULTS = {
   backdropTourFocus: "smart",
   backdropTourZoom: 65,
   backdropOpacity: 60,
+  backdropLive: 70,
+  waterTouch: true,
+  waterRain: true,
+  waterRipple: 60,
+  waterLinger: 55,
+  visualiserColours: "mood",
+  sceneryScene: "lake",
+  sceneryLyricsSide: "left",
+  sceneryLyrics: true,
+  sceneryHalo: true,
+  sceneryAlbumTint: true,
+  sceneryMusic: 40,
+  sceneryCustomPicture: "",
+  glitchAmount: 60,
+  haloEnabled: false,
+  haloShape: "circle",
+  haloSize: 16,
+  haloX: 50,
+  haloY: 36,
+  haloIntensity: 70,
+  haloCover: true,
+  haloCutLyrics: true,
+  haloOutside: false,
+  haloOutsideSize: 340,
+  haloWinX: -1,
+  haloWinY: -1,
+  queueEnabled: false,
+  queueCorner: "bottom-right",
+  queueStyle: "rays",
+  queueSize: 100,
+  queueOutside: false,
+  queueOutsideSize: 340,
+  queueOutsideSide: "auto",
+  lyricsOutside: false,
+  lyricsOutsideWidth: 760,
+  lyricsOutsideHeight: 220,
+  lyricsOutsideFont: 38,
+  lyricsOutsideAlign: "center",
+  lyricsOutsideBg: "transparent",
+  lyricsOutsideFamily: "follow",
+  lyricsOutsideBgOpacity: 60,
+  lyricsOutsideTextColor: "#ffffff",
+  lyricsOutsideAccentColor: "#ff7a90",
+  lyricsOutsideAccentAuto: true,
+  lyricsOutsideBgColor: "#0b0b12",
+  lyricsWinX: -1,
+  lyricsWinY: -1,
+  queueWinX: -1,
+  queueWinY: -1,
+  lyricsOffsetX: 0,
+  lyricsOffsetY: 0,
+  backdropDance: 60,
   glow: true,
   glowStyle: "steady",
   glowScope: "everywhere",
@@ -59,6 +113,7 @@ const DEFAULTS = {
   lyricsDanceStyle: "auto",
   performanceMode: "balanced",
   homeMode: "arcade",
+  homeRealism: true,
 };
 
 const LIMITS = {
@@ -67,9 +122,35 @@ const LIMITS = {
   glowStrength: [0, 300],
   glowThickness: [20, 400],
   backdropOpacity: [0, 100],
+  backdropLive: [0, 100],
+  waterRipple: [0, 100],
+  waterLinger: [0, 100],
+  glitchAmount: [0, 100],
+  sceneryMusic: [0, 100],
+  haloSize: [6, 40],
+  haloX: [0, 100],
+  haloY: [0, 100],
+  haloIntensity: [0, 100],
+  haloOutsideSize: [200, 700],
+  haloWinX: [-1, 20000],
+  haloWinY: [-1, 20000],
+  queueSize: [60, 160],
+  queueOutsideSize: [200, 560],
+  lyricsOutsideWidth: [320, 1600],
+  lyricsOutsideHeight: [100, 700],
+  lyricsOutsideFont: [16, 110],
+  lyricsOutsideBgOpacity: [0, 100],
+  lyricsWinX: [-1, 20000],
+  lyricsWinY: [-1, 20000],
+  queueWinX: [-1, 20000],
+  queueWinY: [-1, 20000],
+  lyricsOffsetX: [-40, 40],
+  lyricsOffsetY: [-40, 40],
+  backdropDance: [0, 100],
   backdropTourZoom: [20, 140],
   beatStrength: [0, 300],
   motionStrength: [0, 250],
+  directorBackdropRange: [0, 30],
 };
 
 const ENUMS = {
@@ -79,9 +160,19 @@ const ENUMS = {
   lyricsMotion: ["punch", "slide", "glide", "cube"],
   lyricsAlign: ["center", "left"],
   lyricsFont: ["sans", "serif", "round"],
+  lyricsOutsideFamily: ["follow", ...LyricFonts.keys()],
   lyricsScrim: ["off", "soft", "strong"],
   trackTransitionStyle: ["bloom", "card"],
-  backdropStyle: ["blur", "album", "canvas", "custom", "black"],
+  backdropStyle: ["blur", "album", "canvas", "liquid", "pearl", "water", "visualiser", "glitch", "warp", "custom", "black"],
+  haloShape: ["circle", "squircle", "hexagon", "diamond", "flower"],
+  queueCorner: ["top-left", "top-right", "bottom-left", "bottom-right"],
+  queueStyle: ["rays", "circles"],
+  queueOutsideSide: ["auto", "left", "right"],
+  lyricsOutsideBg: ["transparent", "solid", "frosted", "album", "aurora"],
+  lyricsOutsideAlign: ["center", "left"],
+  visualiserColours: ["mood", "album"],
+  sceneryScene: ["lake", "rain", "clouds", "forest", "custom"],
+  sceneryLyricsSide: ["left", "right"],
   backdropTourFocus: ["smart", "center", "corners"],
   glowStyle: GLOW_STYLES,
   glowScope: ["everywhere", "tracker"],
@@ -110,7 +201,7 @@ function clean(key, value) {
     return Math.min(hi, Math.max(lo, value));
   }
   if (ENUMS[key] && !ENUMS[key].includes(value)) return undefined;
-  if (key.startsWith("glowColor") && !/^#[0-9a-fA-F]{6}$/.test(value)) return undefined;
+  if ((key.startsWith("glowColor") || (key.startsWith("lyricsOutside") && key.endsWith("Color"))) && !/^#[0-9a-fA-F]{6}$/.test(value)) return undefined;
   return value;
 }
 
@@ -125,6 +216,8 @@ function createSettingsStore(app) {
       // now the dedicated CD stereo, so existing installs move across cleanly.
       if (saved.homeMode === "tape") saved.homeMode = "cd";
       if (saved.homeMode === "midnight") saved.homeMode = "arcade";
+      // Halo ring used to be a background style. It is its own movable entity now.
+      if (saved.backdropStyle === "halo") { saved.backdropStyle = "blur"; saved.haloEnabled = true; }
       if (saved.lyricsLayout === "dualframes" || saved.lyricsLayout === "monitorframe") saved.lyricsLayout = "scroll";
       if (saved.lyricsLayout === "linebuilder") saved.lyricsLayout = "buildstack";
       if (saved.lyricsLayout === "orbit") saved.lyricsLayout = "wordstack";
@@ -172,6 +265,7 @@ function createSettingsStore(app) {
     const before = { ...settings };
     settings = { ...DEFAULTS, directorLyricsLayouts: [...DEFAULTS.directorLyricsLayouts], directorGlowStyles: [...DEFAULTS.directorGlowStyles] };
     if (before.lyricsCustomBackground) settings.lyricsCustomBackground = before.lyricsCustomBackground;
+    if (before.sceneryCustomPicture) settings.sceneryCustomPicture = before.sceneryCustomPicture;
     save();
     return { before, settings };
   }

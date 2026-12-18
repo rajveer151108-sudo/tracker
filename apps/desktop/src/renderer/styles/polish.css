@@ -107,3 +107,239 @@ body::after {
   .navThumb { transition: none; }
   .homeCollection:hover, .homeSong:hover { translate: 0 0; }
 }
+
+/* ---- Settings: long option lists wrap instead of squeezing their label ---- */
+#settings .row > div:first-child { flex: 1 1 240px; }
+#settings .row > .seg { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; max-width: min(520px, 62%); gap: 2px; }
+
+/* ---- Full screen: the invisible header strip must not swallow clicks ---- */
+body.immersive.awake header { pointer-events: none; }
+body.immersive.awake header #headerActions,
+body.immersive.awake header #meta { pointer-events: auto; }
+
+/* ---- Vinyl and CD keep all three columns on laptop-sized windows ---------
+   Without this the Vinyl turntable was cropped by the right panel, and the
+   CD player dropped its Music browser entirely below 1200px wide. */
+@media (min-width: 1101px) and (max-width: 1320px) {
+  body[data-home-mode="vinyl"] .homeLayout { grid-template-columns: minmax(220px, 22%) minmax(0, 1fr) minmax(230px, 20%); }
+  body[data-home-mode="cd"] .homeLayout { grid-template-columns: minmax(210px, 22%) minmax(0, 1fr) minmax(210px, 20%); }
+  body[data-home-mode="cd"] .homeCollections { display: block; }
+}
+
+/* Short windows: the Vinyl turntable gives up some height so its control bar stays visible. */
+@media (max-height: 860px) {
+  body[data-home-mode="vinyl"] .homeCdDeck { grid-template-rows: minmax(190px, 1fr) 92px 54px; gap: 10px; padding: 12px; }
+}
+@media (max-height: 790px) {
+  body[data-home-mode="vinyl"] .homeCdDeck { grid-template-rows: minmax(140px, 1fr) 74px 50px; gap: 8px; padding: 10px; }
+}
+
+/* ---- Beat reaction: the ambient light breathes instead of switching on and off ----
+   The glow layer used to swing its opacity by up to ~1.0 on every drop regardless of the
+   Background opacity, which read as a light flicking on and off over a dim background.
+   The swing is now scaled by that opacity, capped, and eased. */
+#glow {
+  --glow-swing: calc(0.3 + var(--bdop, 0.6) * 0.7);
+  opacity: clamp(
+    0.24,
+    calc(0.4 + (var(--glow-motion-impact) * 0.12 + var(--glow-motion-energy) * 0.14 + var(--glow-motion-build) * 0.1 + var(--glow-motion-drop) * 0.18 - var(--glow-motion-duck) * 0.16 + var(--glow-motion-lift) * 0.06) * var(--glow-swing)),
+    0.8
+  );
+  transition: opacity 0.22s ease-out;
+}
+
+/* Backdrop brightness never snaps. Opacity changes (Director scenes, the slider,
+   switching to a black backdrop) glide, so a dim backdrop can't flash bright. */
+/* The background breathes with the beat AND the sung words (--sync-pulse / --sync-flow,
+   computed per frame), always as a fraction of the opacity the person chose, capped, and
+   eased so it reads as breathing and not as a light switching on and off. */
+#backdrop {
+  --bg-beat: calc(var(--sync-pulse, 0) * 0.5 + var(--sync-flow, 0) * 0.2 + var(--glow-motion-drop, 0) * 0.2 - var(--glow-motion-duck, 0) * 0.18);
+  opacity: clamp(calc(var(--bdop, 0.6) * 0.7), calc(var(--bdop, 0.6) * (1 + var(--bg-dance, 0.6) * var(--bg-beat) * 1.3)), min(1, calc(var(--bdop, 0.6) * 1.75)));
+  scale: calc(1 + var(--bg-dance, 0.6) * var(--sync-pulse, 0) * 0.018);
+  transition: opacity 0.18s ease-out, scale 0.24s ease-out;
+}
+.blackBackdrop { transition-duration: 0.9s; }
+@media (prefers-reduced-motion: reduce) { #backdrop { opacity: var(--bdop, 0.6); scale: 1; } .blackBackdrop { transition-duration: 0.01s; } }
+
+/* ---------------------------------------------------------------------
+   Director accents scale with the user's Background opacity.
+   The stock keyframes hard-coded opacity: 1 on #backdrop and near-1 on the
+   glow and white wash, so a dim background snapped to full brightness on
+   every drop or section change. These replacements start from, and swing
+   around, the opacity the person chose.
+   --------------------------------------------------------------------- */
+:root {
+  --pl-swing: calc(0.3 + var(--bdop, 0.6) * 0.7);
+  --pl-wash: clamp(0.25, calc(var(--bdop, 0.6) * 1.4), 1);
+}
+@keyframes directorBackdropShift {
+  0%, 100% { opacity: var(--bdop, 0.6); scale: 1; }
+  38% { opacity: calc(var(--bdop, 0.6) * 0.9); scale: 1.012; }
+}
+@keyframes directorStructureAccent {
+  0%, 100% { opacity: var(--bdop, 0.6); scale: 1; }
+  38% { opacity: calc(var(--bdop, 0.6) * 0.93); scale: 1.018; }
+}
+@keyframes directorDropAccentBackdrop {
+  0%, 100% { opacity: var(--bdop, 0.6); scale: 1; }
+  16% { opacity: calc(var(--bdop, 0.6) * 0.96); scale: 1.018; }
+  52% { opacity: calc(var(--bdop, 0.6) * 0.98); scale: 1.008; }
+}
+@keyframes directorSectionGlow {
+  0% { opacity: 0.4; transform: scale(0.985); }
+  32% { opacity: calc(0.4 + 0.5 * var(--pl-swing)); transform: scale(1.018); }
+  100% { transform: none; }
+}
+@keyframes directorAccentGlow {
+  0%, 100% { opacity: 0.44; transform: scale(1); }
+  30% { opacity: calc(0.44 + 0.42 * var(--pl-swing)); transform: scale(1.018); }
+}
+@keyframes directorDropAccentGlow {
+  0%, 100% { opacity: 0.42; transform: scale(1); }
+  13% { opacity: calc(0.42 + 0.5 * var(--pl-swing)); transform: scale(1.048); }
+  42% { opacity: calc(0.42 + 0.34 * var(--pl-swing)); transform: scale(1.016); }
+}
+@keyframes directorColourBloom {
+  0% { opacity: 0.4; transform: scale(0.97); }
+  32% { opacity: calc(0.4 + 0.5 * var(--pl-swing)); transform: scale(1.035); }
+  100% { transform: none; }
+}
+@keyframes directorSectionWash {
+  0%, 100% { opacity: 0; transform: scale(0.7); }
+  36% { opacity: calc(0.62 * var(--pl-wash)); transform: scale(1.08); }
+}
+@keyframes directorDropAccentWash {
+  0% { opacity: 0; transform: scale(0.5); }
+  14% { opacity: calc(0.94 * var(--pl-wash)); transform: scale(0.88); }
+  48% { opacity: calc(0.46 * var(--pl-wash)); transform: scale(1.06); }
+  100% { opacity: 0; transform: scale(1.24); }
+}
+
+/* ---------------------------------------------------------------------
+   Beat + lyric sync for the other effects
+   --------------------------------------------------------------------- */
+#glow {
+  opacity: clamp(0.24, calc(0.4 + (var(--glow-motion-impact) * 0.08 + var(--glow-motion-energy) * 0.1 + var(--glow-motion-build) * 0.1 + var(--glow-motion-drop) * 0.16 - var(--glow-motion-duck) * 0.16 + var(--glow-motion-lift) * 0.06 + var(--sync-pulse, 0) * 0.14 + var(--sync-flow, 0) * 0.06) * var(--glow-swing)), 0.84);
+}
+.line.active .w {
+  filter: brightness(calc(1 + var(--motion-lift) * var(--word-life) * 0.3 + var(--motion-build) * 0.18 + var(--motion-drop) * 0.7 + var(--motion-emotion) * 0.45 - var(--motion-duck) * 0.3 + var(--sync-pulse, 0) * 0.1))
+          drop-shadow(0 0 calc(10px + var(--lyrics-pulse, 0) * 8px + var(--motion-energy) * 14px + var(--motion-drop) * 28px + var(--motion-emotion) * 18px + var(--sync-pulse, 0) * 8px) rgba(var(--glow), 0.85));
+}
+
+/* Constellation: the route lights word by word, with soft four-point stars. */
+#constellationMap #constellationLit { stroke: rgba(var(--glow), 0.85); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px rgba(var(--glow), 0.6)); }
+#constellationMap #constellationActive { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 9px rgba(var(--glow), 0.85)); opacity: 0;
+  stroke-opacity: calc(0.86 + var(--sync-pulse, 0) * 0.14); }
+#constellationMap .constellation-star { opacity: 0.88; stroke-linejoin: round; }
+#constellationMap .constellation-star.current { animation: none; opacity: 1; scale: calc(1.08 + var(--sync-pulse, 0) * 0.28);
+  transition: scale 0.12s ease-out; }
+@media (prefers-reduced-motion: reduce) { #constellationMap .constellation-star.current { scale: 1.1; } }
+
+/* ---------------------------------------------------------------------
+   Lyric style changes (Director and manual): one short, clean fade.
+   Before, the layout reveal (0.82s) was replaced by the Director's own dip
+   animation on the same element, a ghost of one old line hung around for
+   0.7s, and two washes overlapped. Now: the old line leaves quickly, the
+   new layout fades up, nothing fights for the same property.
+   --------------------------------------------------------------------- */
+@keyframes lyricSnapshotOut {
+  0% { opacity: 1; filter: none; transform: none; }
+  100% { opacity: 0; filter: blur(4px); transform: translateY(-5px) scale(0.992); }
+}
+@keyframes lyricLayoutReveal {
+  0% { opacity: 0; filter: blur(5px); transform: translateY(7px) scale(0.995); }
+  100% { opacity: 1; filter: blur(0); transform: none; }
+}
+@keyframes lyricLayoutWash {
+  0%, 100% { opacity: 0; transform: scale(0.85); }
+  40% { opacity: calc(0.14 * var(--pl-wash, 0.6)); transform: scale(1.03); }
+}
+@keyframes directorSectionStage {
+  0%, 100% { opacity: 1; scale: 1; }
+  40% { opacity: 0.82; scale: 0.994; }
+}
+#lyricTransitionLayer.active { animation-duration: 0.24s; animation-timing-function: ease-out; }
+body.lyrics-layout-entering #lines,
+body.lyrics-layout-entering.director-section-changing #lines {
+  animation: lyricLayoutReveal 0.36s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+}
+body.lyrics-layout-entering #viewTransitionGlow,
+body.lyrics-layout-entering.director-section-changing #viewTransitionGlow {
+  animation: lyricLayoutWash 0.5s ease-out both;
+}
+body.director-section-changing #lines { animation-duration: 0.45s; }
+body.director-section-changing #viewTransitionGlow { animation-duration: 0.5s; }
+@media (prefers-reduced-motion: reduce) {
+  body.lyrics-layout-entering #lines, body.lyrics-layout-entering.director-section-changing #lines { animation: none; }
+}
+
+/* ---------------------------------------------------------------------
+   Line-by-line styles stay level.
+   The sung word used to be scaled twice (transform 1.08 and then the dance
+   scale 1.08+, growing with every syllable): up to ~30% bigger, snapping up
+   and down along the row. Line-reading layouts now take one small, smooth
+   swell, and Word stack joins the "never hop" list with Scroll and Stack.
+   --------------------------------------------------------------------- */
+body.lyrics-motion:is([data-layout="scroll"], [data-layout="stack"], [data-layout="wordstack"]) .line.active {
+  translate: 0 0;
+  rotate: 0deg;
+  scale: calc(1 + var(--motion-energy) * 0.012 + var(--motion-drop) * 0.028);
+}
+body.lyrics-motion:is([data-layout="scroll"], [data-layout="stack"], [data-layout="wordstack"], [data-layout="flash"], [data-layout="wordstream"]) .line.active .w.cur {
+  translate: 0 0;
+  transform: none;
+  scale: calc(1.03 + var(--motion-syllable) * 0.02 + var(--motion-word) * 0.02);
+  transition: scale 0.16s ease-out, filter 0.16s ease-out;
+}
+
+/* ---------------------------------------------------------------------
+   Line-by-line styles move IN and OUT, never up and down.
+   Anything that scaled or slid the whole #lines column (Director accents,
+   layout reveals, section stages) pushed the active line off its spot,
+   because the line sits away from the column's centre. For these layouts the
+   column only fades; depth (scale) lives on each line around its own centre.
+   --------------------------------------------------------------------- */
+@keyframes lyricsColumnIn { 0% { opacity: 0; filter: blur(10px); } 100% { opacity: 1; filter: none; } }
+@keyframes lyricsColumnBreath { 0%, 100% { opacity: 1; } 35% { opacity: .9; } }
+@keyframes lyricsLineIn {
+  0% { opacity: 0; filter: blur(5px); scale: .93; }
+  100% { opacity: 1; filter: none; scale: 1; }
+}
+body:is([data-layout="scroll"], [data-layout="stack"], [data-layout="wordstack"], [data-layout="flash"], [data-layout="wordstream"]) {
+  &.director-accent #lines,
+  &[data-director-accent].director-accent #lines,
+  &.director-section-changing #lines { animation: lyricsColumnBreath .5s ease-out both; }
+  &.lyrics-layout-entering #lines,
+  &.lyrics-layout-entering.director-section-changing #lines { animation: lyricsColumnIn .36s ease-out both; }
+  & .line.line-arrive { animation: lyricsLineIn .42s cubic-bezier(.16,.78,.22,1) both; }
+}
+body:is([data-layout="stack"], [data-layout="wordstack"]) .line { transform: scale(.86); }
+body:is([data-layout="stack"], [data-layout="wordstack"]) .line[data-side="current"] { transform: scale(calc(1 + var(--lyrics-pulse, 0) * .028)); }
+@media (prefers-reduced-motion: reduce) {
+  body:is([data-layout="scroll"], [data-layout="stack"], [data-layout="wordstack"], [data-layout="flash"], [data-layout="wordstream"]) #lines { animation: none !important; }
+}
+
+/* ---------------------------------------------------------------------
+   Live backgrounds: Liquid melt, Halo ring, Warp drive.
+   Strength comes from "Live background intensity" (--live-bd); the shared
+   Opacity and Background dance settings still apply on top of #backdrop.
+   --------------------------------------------------------------------- */
+.liveBd { background: #05050a; overflow: hidden; }
+.liveBd .liveBase { opacity: calc(.18 + var(--live-bd, .7) * .3); filter: blur(64px) saturate(1.3); }
+.liveCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.live-warp .liveBase { opacity: calc(.1 + var(--live-bd, .7) * .18); }
+
+
+/* Halo ring cut-out: lyrics never run across the ring. The circle it covers is removed from the lyric stage. */
+body.halo-cut #stage { -webkit-mask-image: var(--halo-hole) !important; mask-image: var(--halo-hole) !important; }
+body.halo-cut:is([data-layout="stack"], [data-layout="wordstack"]) #stage {
+  -webkit-mask-image: linear-gradient(transparent 4%, #000 20%, #000 88%, transparent 100%), var(--halo-hole) !important;
+          mask-image: linear-gradient(transparent 4%, #000 20%, #000 88%, transparent 100%), var(--halo-hole) !important;
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+.liquidCanvas { filter: saturate(1.12) contrast(1.03) blur(1.5px); transform: scale(1.04); }
+.liquidCanvas.pearlCanvas { filter: saturate(1) contrast(1.02) blur(1px); }
+.waterCanvas { filter: saturate(1.05) contrast(1.02); }
